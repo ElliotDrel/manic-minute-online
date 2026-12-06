@@ -181,6 +181,13 @@ button {
 	height: 40px;
 }
 
+/* After .iconbtn so it overrides the white background. */
+.btn--help,
+.iconbtn--help {
+	background: var(--help);
+	color: var(--on-help);
+}
+
 .chip {
 	display: inline-flex;
 	align-items: center;
@@ -263,6 +270,45 @@ button {
 .tagline {
 	font-weight: 700;
 	color: var(--muted);
+}
+
+/* ---------- About (below the home screen) ---------- */
+
+.about {
+	max-width: 480px;
+	margin: 0 auto;
+	padding: 24px 16px max(32px, env(safe-area-inset-bottom));
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	border-top: var(--border-w) solid var(--line);
+}
+
+.about h2 {
+	font-family: var(--font-display);
+	font-weight: 400;
+	text-transform: var(--display-transform);
+	letter-spacing: var(--display-tracking);
+	font-size: 1.15rem;
+	margin-top: 12px;
+}
+
+.about ol {
+	padding-left: 1.4em;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.about a {
+	color: inherit;
+	font-weight: 700;
+}
+
+.about__credit {
+	margin-top: 12px;
+	color: var(--muted);
+	font-size: 0.85rem;
 }
 
 /* ---------- Panels & scoreboard ---------- */

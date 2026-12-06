@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useReducer } from "react";
+import { type ReactNode, useEffect, useReducer } from "react";
 import { exitFullscreen, useWakeLock } from "@/game/device";
 import { currentCard, initialState, reducer, save } from "@/game/state";
 import AwardScreen from "./AwardScreen";
@@ -10,7 +10,8 @@ import PlayersScreen from "./PlayersScreen";
 import RulesScreen from "./RulesScreen";
 import TimerScreen from "./TimerScreen";
 
-export default function Game() {
+/** `about` is server-rendered text shown under the home screen, so search engines can read it. */
+export default function Game({ about }: { about: ReactNode }) {
 	const [state, dispatch] = useReducer(reducer, initialState);
 	const inGame = state.screen !== "home";
 
@@ -35,12 +36,10 @@ export default function Game() {
 		};
 	}, [inGame]);
 
-	if (!state.ready) return <main className="app" />;
-
 	const card = currentCard(state);
 	switch (state.screen) {
 		case "home":
-			return <HomeScreen state={state} dispatch={dispatch} />;
+			return <HomeScreen state={state} dispatch={dispatch} about={about} />;
 		case "rules":
 			return <RulesScreen state={state} dispatch={dispatch} />;
 		case "players":

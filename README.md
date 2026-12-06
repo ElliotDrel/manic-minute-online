@@ -14,7 +14,8 @@ A phone web app for the Manic Minute party game. A player draws a card, picks on
 ```bash
 pnpm install
 pnpm dev        # http://localhost:3000
-pnpm lint && pnpm typecheck && pnpm build
+pnpm format     # Biome formatting
+pnpm check      # ESLint, Biome, knip, typecheck and build (CI runs this)
 ```
 
 ## Edit the cards
@@ -35,7 +36,7 @@ Scores, player names and deck progress are stored in the browser's local storage
 
 ## Contributing
 
-Keep the game phone-first. Card changes go in `src/data/cards.json`, with original topics and two topics per card. Run `pnpm lint`, `pnpm typecheck` and `pnpm build` before opening a pull request.
+Keep the game phone-first. Card changes go in `src/data/cards.json`, with original topics and two topics per card. Run `pnpm format` and `pnpm check` before opening a pull request.
 
 ## License and credits
 

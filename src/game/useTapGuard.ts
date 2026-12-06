@@ -8,13 +8,13 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
  * delayed click must not land on whatever just appeared.
  */
 export function useTapGuard(ms: number) {
-  const since = useRef(Number.POSITIVE_INFINITY);
-  useEffect(() => {
-    since.current = performance.now();
-  }, []);
-  const arm = useCallback(() => {
-    since.current = performance.now();
-  }, []);
-  const ready = useCallback(() => performance.now() - since.current >= ms, [ms]);
-  return useMemo(() => ({ arm, ready }), [arm, ready]);
+	const since = useRef(Number.POSITIVE_INFINITY);
+	useEffect(() => {
+		since.current = performance.now();
+	}, []);
+	const arm = useCallback(() => {
+		since.current = performance.now();
+	}, []);
+	const ready = useCallback(() => performance.now() - since.current >= ms, [ms]);
+	return useMemo(() => ({ arm, ready }), [arm, ready]);
 }

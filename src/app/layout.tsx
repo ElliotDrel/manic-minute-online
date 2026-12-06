@@ -8,20 +8,20 @@ const archivoBlack = Archivo_Black({ subsets: ["latin"], weight: "400", variable
 const spaceMono = Space_Mono({ subsets: ["latin"], weight: ["400", "700"], variable: "--ff-space-mono" });
 
 export const metadata: Metadata = {
-  title: APP_NAME,
-  description: APP_TAGLINE,
-  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
+	title: APP_NAME,
+	description: APP_TAGLINE,
+	appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffe600",
-  viewportFit: "cover",
+	themeColor: "#ffe600",
+	viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  return (
-    <html lang="en" className={`${archivoBlack.variable} ${spaceMono.variable}`}>
-      <body>{children}</body>
-    </html>
-  );
+	return (
+		<html lang="en" className={`${archivoBlack.variable} ${spaceMono.variable}`}>
+			<body>{children}</body>
+		</html>
+	);
 }

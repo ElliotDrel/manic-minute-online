@@ -103,7 +103,7 @@ export default function TimerScreen({ state, card, dispatch }: Props) {
             {mm}:{ss} left
           </p>
           <p className="paused__help">
-            Pause, repeat or off topic? If the call is right, the challenger takes over. If not, the speaker carries on.
+            If the challenge is right, the challenger takes over the rest of the minute. If not, the speaker carries on.
           </p>
           <div className="stack paused__actions">
             <button type="button" className="btn btn--primary btn--xl" onClick={guarded(resume)}>

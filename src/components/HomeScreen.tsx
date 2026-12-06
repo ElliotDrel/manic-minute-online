@@ -59,7 +59,7 @@ export default function HomeScreen({ state, dispatch }: { state: State; dispatch
             ))}
           </ol>
         ) : (
-          <p className="muted">Optional. Add players and the app keeps score for you.</p>
+          <p className="muted">Add players if you want the app to keep score.</p>
         )}
       </section>
     </main>

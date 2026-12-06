@@ -35,7 +35,7 @@ export default function PlayersScreen({ state, dispatch }: { state: State; dispa
           className="input"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={full ? "That's a full table" : "Player name"}
+          placeholder={full ? "10 players max" : "Player name"}
           maxLength={20}
           disabled={full}
           enterKeyHint="done"
@@ -80,7 +80,7 @@ export default function PlayersScreen({ state, dispatch }: { state: State; dispa
           ))}
         </ul>
       ) : (
-        <p className="muted center">Add everyone playing. Whoever finishes a minute gets a point.</p>
+        <p className="muted center">Add each player. Whoever is talking when the buzzer goes gets a point.</p>
       )}
 
       <div className="stack push-bottom">

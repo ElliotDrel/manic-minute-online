@@ -13,7 +13,8 @@ const STEPS: Step[] = [
     title: "The goal",
     body: (
       <>
-        Talk about one topic for <b>{ROUND_SECONDS} seconds</b> without stopping. Sounds easy. It isn&apos;t.
+        Talk about one topic for <b>{ROUND_SECONDS} seconds</b> without hesitating, repeating yourself or going off
+        topic.
       </>
     ),
     art: <div className="howto__big">{ROUND_SECONDS}</div>,
@@ -51,7 +52,7 @@ const STEPS: Step[] = [
     art: (
       <ul className="howto__slips">
         <li>
-          <b>Hesitation</b> &ldquo;Um…&rdquo; or a long pause
+          <b>Hesitation</b> &quot;Um...&quot; or a long pause
         </li>
         <li>
           <b>Repetition</b> Saying the same thing twice
@@ -63,10 +64,10 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: "Good call?",
+    title: "Judge the call",
     body: (
       <>
-        Everyone decides. If it&apos;s a draw, the speaker gets the benefit of the doubt. Then tap <b>Resume</b>.
+        The group votes on the challenge, and a tied vote goes to the speaker. Tap <b>Resume</b> to restart the timer.
       </>
     ),
     art: (
@@ -84,7 +85,7 @@ const STEPS: Step[] = [
     title: "Win the card",
     body: (
       <>
-        Whoever is talking when the <b>buzzer</b> goes wins the card. Most cards wins the game.
+        Whoever is talking when the <b>buzzer</b> goes wins the card. The player with the most cards wins the game.
       </>
     ),
     art: (

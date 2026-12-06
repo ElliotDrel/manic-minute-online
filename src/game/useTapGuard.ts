@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 
 /**
  * Ignores taps for `ms` after mount and after each `arm()`. Screens swap under players'
- * fingers in this game (bell → Resume, buzzer → award grid), so a double tap or an iOS
+ * fingers in this game (bell -> Resume, buzzer -> award grid), so a double tap or an iOS
  * delayed click must not land on whatever just appeared.
  */
 export function useTapGuard(ms: number) {

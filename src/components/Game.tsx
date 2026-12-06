@@ -50,6 +50,13 @@ export default function Game() {
 	if (!state.ready) return <main className="app" />;
 
 	const card = currentCard(state);
+	const warning = saved !== "saved" && (
+		<p className="save-warning">
+			{saved === "conflict"
+				? "Saved games changed in another tab. Changes here are not saving. Download a backup from Groups & scores before reloading."
+				: "Could not save in this browser. Keep this page open and download a backup from Groups & scores."}
+		</p>
+	);
 	const screen = () => {
 		switch (state.screen) {
 			case "home":
@@ -67,6 +74,7 @@ export default function Game() {
 						state={state}
 						card={card}
 						dispatch={dispatch}
+						notice={warning}
 					/>
 				);
 			case "award":
@@ -75,13 +83,7 @@ export default function Game() {
 	};
 	return (
 		<>
-			{saved !== "saved" && (
-				<p className="save-warning">
-					{saved === "conflict"
-						? "Saved games changed in another tab. Changes here are not saving. Download a backup from Groups & scores before reloading."
-						: "Could not save in this browser. Keep this page open and download a backup from Groups & scores."}
-				</p>
-			)}
+			{state.screen !== "timer" && warning}
 			{screen()}
 		</>
 	);

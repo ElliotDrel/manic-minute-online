@@ -13,7 +13,7 @@ A phone web app for the [Manic Minute](https://www.amazon.com/SolidRoots-Manic-M
 
 Open **Groups & scores** on the home screen to choose a group, create one, or rename it. Each group keeps its own players, current scores, card order, and deck position. Switching groups preserves the game you leave. You can delete an unwanted group after confirmation when more than one group exists; download a backup first to keep its records. Switching during a round returns you to the home screen when you tap Done.
 
-**Finish game & save scores** stores dated final scores in that group's **Game history**, then sets current scores to zero while keeping the players and deck progress. Award or skip a pending round before finishing the game. History contains final results, not a log of individual rounds.
+**Finish game & save scores** stores dated final scores in that group's **Game history**, then sets current scores to zero while keeping the players and deck progress. Award or skip a pending round before finishing the game. History contains final results, not a log of individual rounds. Open Game history to browse 10 games at a time with Newer and Older.
 
 In **Backup & restore**, **Download backup** saves all groups, current games, and history as a JSON file. Import that file in another browser or device to add copies of its groups. Existing groups are never replaced; importing the same file again adds another copy. The original single scoreboard migrates automatically to **My group**.
 

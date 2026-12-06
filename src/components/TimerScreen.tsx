@@ -1,6 +1,6 @@
 "use client";
 
-import { type Dispatch, useCallback, useEffect, useRef, useState } from "react";
+import { type Dispatch, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ROUND_SECONDS } from "@/config";
 import { vibrate } from "@/game/device";
 import { playBell, playBuzzer, playTick, unlockAudio } from "@/game/sound";
@@ -11,11 +11,11 @@ import Icon from "./Icon";
 import Sheet from "./Sheet";
 import TopicCard from "./TopicCard";
 
-type Props = { state: State; card: Card; dispatch: Dispatch<Action> };
+type Props = { state: State; card: Card; dispatch: Dispatch<Action>; notice: ReactNode };
 
 const DURATION = ROUND_SECONDS * 1000;
 
-export default function TimerScreen({ state, card, dispatch }: Props) {
+export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 	const [cardOpen, setCardOpen] = useState(false);
 	const closeCard = useCallback(() => setCardOpen(false), []);
 	// The tap that pressed Start must not ring the bell at 1:00.
@@ -81,6 +81,7 @@ export default function TimerScreen({ state, card, dispatch }: Props) {
 			onPointerDown={ring}
 			onClick={unlockAudio}
 		>
+			{notice}
 			<button
 				type="button"
 				className="timer__topic"

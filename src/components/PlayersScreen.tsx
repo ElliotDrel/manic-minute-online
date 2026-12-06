@@ -1,7 +1,7 @@
 "use client";
 
 import { type Dispatch, useState } from "react";
-import { type Action, activeGroup, exportBackup, importBackup, newId, type State } from "@/game/state";
+import { type Action, activeGroup, exportBackup, type Group, importBackup, newId, type State } from "@/game/state";
 import Icon from "./Icon";
 
 const MAX_PLAYERS = 10;
@@ -199,30 +199,7 @@ export default function PlayersScreen({ state, dispatch }: { state: State; dispa
 					<p className="muted">Tap Done and award or skip this round before finishing the game.</p>
 				)}
 			</div>
-			<details className="panel">
-				<summary>Game history ({group.games.length})</summary>
-				<div className="stack">
-					{group.games.length ? (
-						group.games.map((game) => (
-							<section key={game.id}>
-								<h2 className="panel__title">{new Date(game.finishedAt).toLocaleString()}</h2>
-								<ol className="scores">
-									{[...game.players]
-										.sort((a, b) => b.score - a.score)
-										.map((player) => (
-											<li key={player.id} className="scores__row">
-												<span>{player.name}</span>
-												<span className="scores__pts">{player.score}</span>
-											</li>
-										))}
-								</ol>
-							</section>
-						))
-					) : (
-						<p className="muted">Finish a game to save its final scores here.</p>
-					)}
-				</div>
-			</details>
+			<GameHistory key={group.id} group={group} />
 			<details className="panel">
 				<summary>Backup & restore</summary>
 				<div className="stack">
@@ -249,5 +226,65 @@ export default function PlayersScreen({ state, dispatch }: { state: State; dispa
 			</details>
 			{message && <p className="muted">{message}</p>}
 		</main>
+	);
+}
+
+/** Keep large backups usable: closed history has no rows, and open history has at most ten games. */
+function GameHistory({ group }: { group: Group }) {
+	const [open, setOpen] = useState(false);
+	const [page, setPage] = useState(0);
+	const pages = Math.ceil(group.games.length / 10);
+	return (
+		<details className="panel" onToggle={(event) => setOpen(event.currentTarget.open)}>
+			<summary>Game history ({group.games.length})</summary>
+			{open && (
+				<div className="stack">
+					{group.games.length ? (
+						group.games.slice(page * 10, (page + 1) * 10).map((game) => (
+							<section key={game.id}>
+								<h2 className="panel__title">{new Date(game.finishedAt).toLocaleString()}</h2>
+								<ol className="scores">
+									{[...game.players]
+										.sort((a, b) => b.score - a.score)
+										.map((player) => (
+											<li key={player.id} className="scores__row">
+												<span>{player.name}</span>
+												<span className="scores__pts">{player.score}</span>
+											</li>
+										))}
+								</ol>
+							</section>
+						))
+					) : (
+						<p className="muted">Finish a game to save its final scores here.</p>
+					)}
+					{pages > 1 && (
+						<>
+							<p className="center">
+								Page {page + 1} of {pages}
+							</p>
+							<div className="addrow">
+								<button
+									type="button"
+									className="btn btn--secondary"
+									disabled={page === 0}
+									onClick={() => setPage(page - 1)}
+								>
+									Newer
+								</button>
+								<button
+									type="button"
+									className="btn btn--secondary"
+									disabled={page + 1 >= pages}
+									onClick={() => setPage(page + 1)}
+								>
+									Older
+								</button>
+							</div>
+						</>
+					)}
+				</div>
+			)}
+		</details>
 	);
 }

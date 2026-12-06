@@ -1,0 +1,49 @@
+/*
+ * Design tokens (Brutalist theme). Components in base.css read only these variables,
+ * so restyling the app means editing this one block.
+ */
+:root {
+  color-scheme: light;
+  --font-display: var(--ff-archivo-black), system-ui, sans-serif;
+  --font-body: var(--ff-space-mono), ui-monospace, monospace;
+  --display-transform: uppercase;
+  --display-tracking: -0.01em;
+
+  --bg: #ffe600;
+  --text: #000000;
+  --muted: #3a3a00;
+  --surface: #ffffff;
+  --line: #000000;
+  --border-w: 4px;
+
+  --primary: #ff5c00;
+  --on-primary: #000000;
+  --secondary: #ffffff;
+  --on-secondary: #000000;
+  --bell: #ffe600;
+  --on-bell: #000000;
+  --accent: #ff5c00;
+
+  --shadow: 6px 6px 0 var(--line);
+  --shadow-pressed: 1px 1px 0 var(--line);
+  --press: 5px;
+
+  --card-shadow: 10px 10px 0 var(--line);
+  --card-tilt: 1deg;
+  --topic-a: #ff9ec7;
+  --topic-b: #8fd3ff;
+  --topic-picked: #000000;
+  --on-topic-picked: #ffe600;
+
+  --timer-bg: #000000;
+  --timer-text: #ffe600;
+  --timer-size: clamp(8rem, 50vw, 14rem);
+  --bar-track: #333333;
+  --bar-fill: #ffe600;
+  --bar-urgent: #ff5c00;
+  --bar-h: 24px;
+
+  --paused-bg: #ff5c00;
+  --paused-text: #000000;
+  --sheet-bg: rgba(0, 0, 0, 0.7);
+}

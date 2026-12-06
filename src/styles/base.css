@@ -26,7 +26,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
 	font: inherit;
 	color: inherit;
 }
@@ -942,4 +943,38 @@ button.topic:active {
 	.howto__timer {
 		font-size: 4rem;
 	}
+}
+
+/* Local groups and saved results. */
+summary {
+	cursor: pointer;
+	font-weight: 700;
+}
+
+details[open] > summary {
+	margin-bottom: 14px;
+}
+
+.panel__title,
+.scores__row > span:first-child {
+	overflow-wrap: anywhere;
+}
+
+.save-warning {
+	padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 12px
+		max(16px, env(safe-area-inset-left));
+	background: var(--primary);
+	color: var(--on-primary);
+	border-bottom: var(--border-w) solid var(--line);
+	font-weight: 700;
+}
+
+/* The timer already provides safe-area padding around all its children. */
+.timer > .save-warning {
+	padding: 12px 16px;
+	flex-shrink: 0;
+}
+
+input[type="file"] {
+	max-width: 100%;
 }

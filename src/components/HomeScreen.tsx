@@ -3,7 +3,7 @@
 import type { Dispatch, ReactNode } from "react";
 import { APP_NAME, APP_TAGLINE } from "@/config";
 import { unlockAudio } from "@/game/sound";
-import type { Action, State } from "@/game/state";
+import { type Action, activeGroup, type State } from "@/game/state";
 import Icon from "./Icon";
 
 export default function HomeScreen({
@@ -15,7 +15,8 @@ export default function HomeScreen({
 	dispatch: Dispatch<Action>;
 	about: ReactNode;
 }) {
-	const ranked = [...state.players].sort((a, b) => b.score - a.score);
+	const group = activeGroup(state);
+	const ranked = [...group.players].sort((a, b) => b.score - a.score);
 
 	return (
 		<>
@@ -53,9 +54,9 @@ export default function HomeScreen({
 
 				<section className="panel">
 					<div className="panel__head">
-						<h2 className="panel__title">Scoreboard</h2>
+						<h2 className="panel__title">{group.name}</h2>
 						<button type="button" className="link" onClick={() => dispatch({ type: "players" })}>
-							{state.players.length ? "Edit" : "Add players"}
+							Groups & scores
 						</button>
 					</div>
 					{ranked.length ? (

@@ -11,12 +11,23 @@ Play it at [manic-minute.elliotdrel.com](https://manic-minute.elliotdrel.com).
 - Just the cards deals cards without a timer, for groups using a physical one.
 - The scoreboard is optional. After each minute, tap whoever was talking at the buzzer to give them a point.
 
+## Groups and game history
+
+Open **Groups & scores** on the home screen to choose a group, create one, or rename it. Each group keeps its own players, current scores, card order, and deck position. Switching groups preserves the game you leave. You can delete an unwanted group after confirmation when more than one group exists; download a backup first to keep its records. Switching during a round returns you to the home screen when you tap Done.
+
+**Finish game & save scores** stores dated final scores in that group's **Game history**, then sets current scores to zero while keeping the players and deck progress. Award or skip a pending round before finishing the game. History contains final results, not a log of individual rounds. Open Game history to browse 10 games at a time with Newer and Older.
+
+In **Backup & restore**, **Download backup** saves all groups, current games, and history as a JSON file. Import that file in another browser or device to add copies of its groups. Existing groups are never replaced; importing the same file again adds another copy with a numbered name. New or renamed groups also get a numbered name if it is already taken. Older saves with duplicate names are numbered automatically without changing their scores or history. The original single scoreboard migrates automatically to **My group**. Group saves use a separate storage key so an older app tab cannot overwrite them; the legacy save is left untouched.
+
+Everything stays in the same browser profile and site address. Clearing site data removes local saves, private browsing may discard them, and there is no automatic device sync. Keep a downloaded backup for records you want to retain. On browsers or HTTP origins without Web Locks, automatic saving is unavailable; use HTTPS or localhost for local saves. If browser storage is blocked or full, the app shows a warning and you can still download a backup. Browser locks serialize saves across tabs. If another tab changes saved games, this tab stops saving to avoid overwriting them. Download a backup of any changes here before reloading.
+
 ## Run it
 
 ```bash
 pnpm install
 pnpm dev        # http://localhost:3000
 pnpm format     # Biome formatting
+pnpm test       # saved-game regression tests
 pnpm check      # ESLint, Biome, knip, typecheck and build (CI runs this)
 ```
 
@@ -34,7 +45,7 @@ Push the repo to GitHub and import it at [vercel.com/new](https://vercel.com/new
 
 ## Privacy
 
-Scores, player names and deck progress are stored in the browser's local storage. The app has no accounts, backend, analytics or API keys. Clearing site data resets saved progress.
+Groups, player names, scores, dated final results and deck progress are stored in the browser's local storage. The app has no accounts, backend, analytics or API keys. Clearing site data resets saved progress.
 
 ## Contributing
 

@@ -1,6 +1,6 @@
 # Manic Minute
 
-A phone web app for the Manic Minute party game. A player draws a card, picks one of its two topics, and talks about it for 60 seconds without hesitating, repeating themselves or going off topic. Anyone can tap the screen to ring the bell and challenge.
+A phone web app for the [Manic Minute](https://www.amazon.com/SolidRoots-Manic-Minute-Game-Model/dp/B08XG8Q1L3) party game by Solid Roots. A player draws a card, picks one of its two topics, and talks about it for 60 seconds without hesitating, repeating themselves or going off topic. Anyone can tap the screen to ring the bell and challenge.
 
 ## Modes
 

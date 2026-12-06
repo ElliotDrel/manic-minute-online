@@ -2,24 +2,6 @@
 
 Phone-first (portrait) web app for a talk-for-60-seconds party game. Next.js 16 App Router, React 19, TypeScript, pnpm. Deployed on Vercel. No backend, accounts, analytics, or env vars.
 
-<!-- BEGIN:nextjs-agent-rules -->
-
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
-
-<!-- BEGIN:nextjs-agent-upgrade -->
-
-## Next.js upgrade reminders
-
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
-
-<!-- END:nextjs-agent-upgrade -->
-
 ## Files
 
 - Screens: `src/components/Game.tsx` renders one screen at a time from a `useReducer`.
@@ -47,10 +29,12 @@ Read the file for the area you change. A full repo read is not needed first.
 ## Approvals
 
 Routine, no approval needed:
+
 - Editing files under `src/`, including adding or fixing card pairs.
 - Running `pnpm format`, `pnpm lint`, `pnpm typecheck`, `pnpm build` and `pnpm check`.
 
 Ask before doing these:
+
 - Adding a dependency, a backend, accounts, analytics, or env vars.
 - Changing the saved shape in `state.ts` or the storage key `manic-minute:v1`. This affects existing players' saved data.
 - Changing or removing tap guards, or changing the timer's pause behavior.

@@ -3,7 +3,7 @@
 import type { Dispatch } from "react";
 import { enterFullscreen } from "@/game/device";
 import { unlockAudio } from "@/game/sound";
-import type { Action, Card, State } from "@/game/state";
+import { type Action, activeGroup, type Card, type State } from "@/game/state";
 import Icon from "./Icon";
 import TopBar from "./TopBar";
 import TopicCard from "./TopicCard";
@@ -11,12 +11,13 @@ import TopicCard from "./TopicCard";
 type Props = { state: State; card: Card; dispatch: Dispatch<Action> };
 
 export default function CardScreen({ state, card, dispatch }: Props) {
+	const group = activeGroup(state);
 	const timed = state.mode === "timer";
-	const hasPlayers = state.players.length > 0;
+	const hasPlayers = group.players.length > 0;
 
 	return (
 		<main className="app play">
-			<TopBar state={state} dispatch={dispatch} title={`Card ${state.pos + 1}`} />
+			<TopBar state={state} dispatch={dispatch} title={`Card ${group.pos + 1}`} />
 
 			<p className="prompt">{timed ? "Speaker, pick your topic" : "Pick a topic and talk for a minute"}</p>
 

@@ -148,7 +148,7 @@ export default function RulesScreen({ state, dispatch }: { state: State; dispatc
 					</button>
 				)}
 				<button type="button" className="btn btn--primary btn--xl" onClick={() => (last ? close() : setI(i + 1))}>
-					{last ? (state.back === "home" ? "Let's play" : "Back to the game") : "Next"}
+					{last ? (state.back === "home" ? "Done" : state.seenRules ? "Back to the game" : "Let's play") : "Next"}
 				</button>
 			</div>
 		</main>

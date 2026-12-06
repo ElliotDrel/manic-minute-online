@@ -27,6 +27,7 @@ export type State = {
 	pick: TopicPick;
 	groups: Group[];
 	activeGroupId: string;
+	/** First-timers get the How to play walkthrough once, on their first Play. */
 	seenRules: boolean;
 };
 
@@ -267,12 +268,12 @@ export function reducer(state: State, action: Action): State {
 	const group = activeGroup(state);
 	switch (action.type) {
 		case "hydrate": {
-			const saved = load();
-			return { ...state, ...saved, ready: true, screen: saved.seenRules ? "home" : "rules", back: "home" };
+			return { ...state, ...load(), ready: true };
 		}
 		case "home":
 			return { ...state, screen: "home", pick: null };
 		case "play":
+			if (!state.seenRules) return { ...state, screen: "rules", back: "card", mode: action.mode, pick: null };
 			return { ...state, screen: "card", mode: action.mode, pick: null };
 		case "players":
 			return { ...state, screen: "players", back: state.screen === "players" ? "home" : state.screen };

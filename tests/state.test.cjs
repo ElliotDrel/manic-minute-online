@@ -266,3 +266,19 @@ test("create, rename and import distinguish duplicate group names", async () => 
 	assert.equal(new Set(state.groups.map((group) => group.name.toLowerCase())).size, 4);
 	assert.ok(state.groups.every((group) => group.name.length <= 40));
 });
+
+test("first visits land at home and first Play opens rules without losing the group", () => {
+	let state = hydrate({});
+	assert.equal(state.screen, "home");
+	state = reducer(state, { type: "addGroup", id: "friends", name: "Friends" });
+	state = reducer(state, { type: "play", mode: "cards" });
+	assert.equal(state.screen, "rules");
+	assert.equal(state.back, "card");
+	assert.equal(activeGroup(state).id, "friends");
+	state = reducer(state, { type: "closeRules" });
+	assert.equal(state.screen, "card");
+	assert.equal(state.mode, "cards");
+	assert.equal(state.seenRules, true);
+	state = reducer(reducer(state, { type: "home" }), { type: "play", mode: "timer" });
+	assert.equal(state.screen, "card");
+});

@@ -20,7 +20,12 @@ export default function TopBar({
 				<button type="button" className="iconbtn" aria-label="Home" onClick={() => dispatch({ type: "home" })}>
 					<Icon name="back" />
 				</button>
-				<button type="button" className="iconbtn" aria-label="How to play" onClick={() => dispatch({ type: "rules" })}>
+				<button
+					type="button"
+					className="iconbtn iconbtn--help"
+					aria-label="How to play"
+					onClick={() => dispatch({ type: "rules" })}
+				>
 					<Icon name="help" />
 				</button>
 			</div>

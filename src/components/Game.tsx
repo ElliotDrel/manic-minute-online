@@ -18,16 +18,20 @@ export default function Game() {
 	// Hydrate before saving so the first render cannot overwrite existing local data.
 	useEffect(() => dispatch({ type: "hydrate" }), []);
 	useEffect(() => {
-		// Storage can be blocked or full; keep playing but make the failed save visible.
-		// eslint-disable-next-line react-hooks/set-state-in-effect
-		setSaved(save(state));
-	}, [state]);
-	useEffect(() => {
+		let active = true;
+		const persist = async () => {
+			const status = await save(state);
+			if (active) setSaved(status);
+		};
+		void persist();
 		const changed = (event: StorageEvent) => {
-			if (event.key === STORAGE_KEY || event.key === null) setSaved(save(state));
+			if (event.key === STORAGE_KEY || event.key === null) void persist();
 		};
 		window.addEventListener("storage", changed);
-		return () => window.removeEventListener("storage", changed);
+		return () => {
+			active = false;
+			window.removeEventListener("storage", changed);
+		};
 	}, [state]);
 	useWakeLock(inGame);
 

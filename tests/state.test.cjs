@@ -8,45 +8,63 @@ const ts = require("typescript");
 
 // Compile the reducer with the project's existing TypeScript; no test dependency needed.
 const filename = path.resolve("src/game/state.ts");
-const compiled = new Module(filename, module);
-compiled.require = (id) => (id === "@/data/cards.json" ? require("../src/data/cards.json") : require(id));
-compiled._compile(
-	ts.transpileModule(readFileSync(filename, "utf8"), {
-		compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-	}).outputText,
-	filename,
-);
-const { initialState, reducer, activeGroup, save, exportBackup, importBackup, currentCard } = compiled.exports;
+function loadState() {
+	const compiled = new Module(filename, module);
+	compiled.require = (id) => (id === "@/data/cards.json" ? require("../src/data/cards.json") : require(id));
+	compiled._compile(
+		ts.transpileModule(readFileSync(filename, "utf8"), {
+			compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
+		}).outputText,
+		filename,
+	);
+	return compiled.exports;
+}
+const { initialState, reducer, activeGroup, save, exportBackup, importBackup, currentCard, STORAGE_KEY } = loadState();
+let lockTail = Promise.resolve();
+Object.defineProperty(globalThis, "navigator", {
+	configurable: true,
+	value: {
+		locks: {
+			request: (_name, callback) => {
+				const result = lockTail.then(callback);
+				lockTail = result.catch(() => {});
+				return result;
+			},
+		},
+	},
+});
 const order = require("../src/data/cards.json").map((_, i) => i);
 const legacy = { players: [{ id: "a", name: "Alex", score: 3 }], order, pos: 7, seenRules: true };
 
-function hydrate(value) {
+function hydrate(value, key = STORAGE_KEY) {
+	const storage = new Map([[key, JSON.stringify(value)]]);
 	global.localStorage = {
-		getItem: () => JSON.stringify(value),
-		setItem: (_key, text) => {
-			value = JSON.parse(text);
-		},
+		getItem: (key) => storage.get(key) ?? null,
+		setItem: (key, text) => storage.set(key, text),
 	};
 	return reducer(initialState, { type: "hydrate" });
 }
 
-test("migrates the original scoreboard, deck and rules preference under the same key", () => {
-	const state = hydrate(legacy);
+test("migrates the legacy scoreboard to a separate key and round-trips new records", async () => {
+	let state = hydrate(legacy, "manic-minute:v1");
 	assert.equal(state.screen, "home");
 	assert.equal(activeGroup(state).name, "My group");
 	assert.deepEqual(activeGroup(state).players, legacy.players);
 	assert.deepEqual(activeGroup(state).order, order);
 	assert.equal(activeGroup(state).pos, 7);
+	state = reducer(state, { type: "renameGroup", name: "Migrated friends" });
+	const legacyText = localStorage.getItem("manic-minute:v1");
 	let stored;
 	global.localStorage.setItem = (key, text) => {
 		stored = { key, data: JSON.parse(text) };
 	};
-	assert.equal(save(state), "saved");
-	assert.equal(stored.key, "manic-minute:v1");
+	assert.equal(await save(state), "saved");
+	assert.equal(stored.key, "manic-minute:v2");
+	assert.equal(localStorage.getItem("manic-minute:v1"), legacyText);
 	assert.deepEqual(hydrate(stored.data).groups, state.groups);
 });
 
-test("groups isolate players, scores and deck positions across switches and reloads", () => {
+test("groups isolate players, scores and deck positions across switches and reloads", async () => {
 	let state = hydrate(legacy);
 	state = reducer(state, { type: "addGroup", name: "Family", id: "family" });
 	state = reducer(state, { type: "addPlayer", name: "Sam" });
@@ -64,7 +82,7 @@ test("groups isolate players, scores and deck positions across switches and relo
 	assert.equal(activeGroup(state).pos, 1);
 });
 
-test("finishing saves an independent dated result and keeps roster and deck", () => {
+test("finishing saves an independent dated result and keeps roster and deck", async () => {
 	let state = hydrate(legacy);
 	state = reducer(state, { type: "finishGame", id: "game1", finishedAt: "2026-12-06T12:00:00.000Z" });
 	assert.equal(activeGroup(state).players[0].score, 0);
@@ -76,7 +94,7 @@ test("finishing saves an independent dated result and keeps roster and deck", ()
 	assert.equal(reducer(state, { type: "finishGame", id: "game1", finishedAt: "2026-12-06" }), state);
 });
 
-test("backup round trip preserves history and imports copies without replacing local groups", () => {
+test("backup round trip preserves history and imports copies without replacing local groups", async () => {
 	let state = hydrate(legacy);
 	state = reducer(state, { type: "finishGame", id: "game1", finishedAt: "2026-12-06T12:00:00Z" });
 	const backup = exportBackup(state);
@@ -90,7 +108,7 @@ test("backup round trip preserves history and imports copies without replacing l
 	assert.notEqual(importBackup(backup)[0].id, groups[0].id);
 });
 
-test("rejects malformed backups atomically and recovers from corrupt local data", () => {
+test("rejects malformed backups atomically and recovers from corrupt local data", async () => {
 	const state = hydrate(legacy);
 	const backup = JSON.parse(exportBackup(state));
 	for (const value of [
@@ -113,7 +131,7 @@ test("rejects malformed backups atomically and recovers from corrupt local data"
 	assert.doesNotThrow(() => reducer(initialState, { type: "hydrate" }));
 });
 
-test("changed card count resets decks but preserves scores and history", () => {
+test("changed card count resets decks but preserves scores and history", async () => {
 	let state = hydrate(legacy);
 	state = reducer(state, { type: "finishGame", id: "game1", finishedAt: "2026-12-06T12:00:00Z" });
 	state.groups[0].order = [0];
@@ -124,7 +142,7 @@ test("changed card count resets decks but preserves scores and history", () => {
 	assert.equal(importBackup(exportBackup(state))[0].order.length, order.length);
 });
 
-test("group changes abandon the pending round and deleting keeps another group", () => {
+test("group changes abandon the pending round and deleting keeps another group", async () => {
 	let state = hydrate(legacy);
 	assert.equal(reducer(state, { type: "deleteGroup" }), state);
 	state = reducer(state, { type: "addGroup", name: "Family", id: "family" });
@@ -139,7 +157,7 @@ test("group changes abandon the pending round and deleting keeps another group",
 	assert.equal(activeGroup(state).id, "family");
 });
 
-test("storage failures are reported without crashing and hydration never saves early", () => {
+test("storage failures are reported without crashing and hydration never saves early", async () => {
 	global.localStorage = {
 		getItem: () => {
 			throw new Error("blocked");
@@ -148,30 +166,30 @@ test("storage failures are reported without crashing and hydration never saves e
 			throw new Error("full");
 		},
 	};
-	assert.equal(save(initialState), "saved");
+	assert.equal(await save(initialState), "saved");
 	const state = reducer(initialState, { type: "hydrate" });
-	assert.equal(save(state), "unavailable");
+	assert.equal(await save(state), "unavailable");
 	assert.ok(currentCard(state));
 });
 
-test("stale tabs refuse to overwrite newer saves and navigation does not rewrite storage", () => {
+test("stale tabs refuse to overwrite newer saves and navigation does not rewrite storage", async () => {
 	let state = hydrate(legacy);
-	assert.equal(save(state), "saved");
+	assert.equal(await save(state), "saved");
 	let writes = 0;
 	const write = global.localStorage.setItem;
 	global.localStorage.setItem = (...args) => {
 		writes++;
 		write(...args);
 	};
-	assert.equal(save(reducer(state, { type: "players" })), "saved");
+	assert.equal(await save(reducer(state, { type: "players" })), "saved");
 	assert.equal(writes, 0);
 	global.localStorage.getItem = () => JSON.stringify({ ...state, activeGroupId: "newer-tab" });
 	state = reducer(state, { type: "adjust", id: "a", delta: 1 });
-	assert.equal(save(state), "conflict");
+	assert.equal(await save(state), "conflict");
 	assert.equal(writes, 0);
 });
 
-test("finish cannot archive an unsettled round and closes the old game on success", () => {
+test("finish cannot archive an unsettled round and closes the old game on success", async () => {
 	const state = { ...hydrate(legacy), screen: "players", back: "award", pick: 0 };
 	const action = { type: "finishGame", id: "game1", finishedAt: "2026-12-06T12:00:00Z" };
 	assert.equal(reducer(state, action), state);
@@ -180,7 +198,7 @@ test("finish cannot archive an unsettled round and closes the old game on succes
 	assert.equal(finished.pick, null);
 });
 
-test("large exported histories are restorable without an arbitrary import cap", () => {
+test("large exported histories are restorable without an arbitrary import cap", async () => {
 	const state = hydrate(legacy);
 	const players = Array.from({ length: 10 }, (_, index) => ({ id: String(index), name: "A".repeat(20), score: 100 }));
 	state.groups[0].games = Array.from({ length: 10000 }, (_, index) => ({
@@ -191,4 +209,60 @@ test("large exported histories are restorable without an arbitrary import cap", 
 	const backup = exportBackup(state);
 	assert.ok(Buffer.byteLength(backup) > 5_000_000);
 	assert.equal(importBackup(backup)[0].games.length, 10000);
+});
+
+test("legacy tabs cannot overwrite migrated groups", async () => {
+	const state = hydrate(legacy, "manic-minute:v1");
+	const changed = reducer(state, { type: "addGroup", id: "family", name: "Family" });
+	assert.equal(await save(changed), "saved");
+	localStorage.setItem("manic-minute:v1", JSON.stringify({ ...legacy, players: [] }));
+	const restored = reducer(initialState, { type: "hydrate" });
+	assert.equal(restored.groups.length, 2);
+	assert.equal(restored.groups[0].players[0].score, 3);
+});
+
+test("concurrent tabs lock the snapshot check and write so only one stale base can save", async () => {
+	hydrate(legacy);
+	const tabA = loadState(),
+		tabB = loadState();
+	const a = tabA.reducer(tabA.initialState, { type: "hydrate" });
+	const b = tabB.reducer(tabB.initialState, { type: "hydrate" });
+	const results = await Promise.all([
+		tabA.save(tabA.reducer(a, { type: "addGroup", id: "a", name: "A" })),
+		tabB.save(tabB.reducer(b, { type: "addGroup", id: "b", name: "B" })),
+	]);
+	assert.deepEqual(results.sort(), ["conflict", "saved"]);
+	assert.equal(JSON.parse(localStorage.getItem(STORAGE_KEY)).groups.length, 2);
+});
+
+test("without cross-tab locks, refuse unsafe automatic saves and keep backups available", async () => {
+	const state = hydrate(legacy);
+	const locks = navigator.locks;
+	navigator.locks = undefined;
+	try {
+		assert.equal(await save(state), "unavailable");
+		assert.equal(importBackup(exportBackup(state))[0].players[0].score, 3);
+	} finally {
+		navigator.locks = locks;
+	}
+});
+
+test("maximum imported scores remain valid after awards and adjustments", async () => {
+	let state = hydrate({ ...legacy, players: [{ id: "a", name: "Alex", score: Number.MAX_SAFE_INTEGER }] });
+	state = reducer(state, { type: "award", playerId: "a" });
+	state = reducer(state, { type: "adjust", id: "a", delta: 1 });
+	assert.equal(activeGroup(state).players[0].score, Number.MAX_SAFE_INTEGER);
+	assert.equal(hydrate(state).groups[0].players[0].score, Number.MAX_SAFE_INTEGER);
+});
+
+test("create, rename and import distinguish duplicate group names", async () => {
+	let state = hydrate(legacy);
+	state = reducer(state, { type: "addGroup", id: "second", name: "My group" });
+	assert.equal(activeGroup(state).name, "My group (2)");
+	state = reducer(state, { type: "renameGroup", name: "My group" });
+	assert.equal(activeGroup(state).name, "My group (2)");
+	const groups = importBackup(exportBackup(state));
+	state = reducer(state, { type: "importGroups", groups });
+	assert.equal(new Set(state.groups.map((group) => group.name.toLowerCase())).size, 4);
+	assert.ok(state.groups.every((group) => group.name.length <= 40));
 });

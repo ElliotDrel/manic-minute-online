@@ -55,7 +55,8 @@ export type Action =
 	| { type: "deleteGroup" }
 	| { type: "importGroups"; groups: Group[] };
 
-export const STORAGE_KEY = "manic-minute:v1";
+export const STORAGE_KEY = "manic-minute:v2";
+const LEGACY_STORAGE_KEY = "manic-minute:v1";
 
 // The last value this tab read or wrote. Refuse to overwrite changes made by another tab.
 let lastSnapshot: string | null = null;
@@ -163,12 +164,12 @@ function updateGroup(state: State, change: Partial<Group>): State {
 	};
 }
 
-/** Keep the v1 key and migrate the original single scoreboard without losing it. */
+/** Read legacy data only until this version has its own save; older tabs cannot overwrite it. */
 function load(): Saved {
 	let raw: Record<string, unknown> = {};
 	try {
 		lastSnapshot = localStorage.getItem(STORAGE_KEY);
-		const parsed: unknown = JSON.parse(lastSnapshot ?? "{}");
+		const parsed: unknown = JSON.parse(lastSnapshot ?? localStorage.getItem(LEGACY_STORAGE_KEY) ?? "{}");
 		if (isRecord(parsed)) raw = parsed;
 	} catch {
 		// Corrupt JSON or blocked storage: start fresh.
@@ -186,7 +187,18 @@ function load(): Saved {
 	return { groups, activeGroupId, seenRules: raw.seenRules === true };
 }
 
-export function save(state: State): SaveStatus {
+/** Lock the read/check/write together. Without locks, keep the game playable and offer a backup. */
+export async function save(state: State): Promise<SaveStatus> {
+	if (!state.ready) return "saved";
+	if (!globalThis.navigator?.locks) return "unavailable";
+	try {
+		return await navigator.locks.request(STORAGE_KEY, () => saveSnapshot(state));
+	} catch {
+		return "unavailable";
+	}
+}
+
+function saveSnapshot(state: State): SaveStatus {
 	if (!state.ready) return "saved";
 	try {
 		const saved: Saved = { groups: state.groups, activeGroupId: state.activeGroupId, seenRules: state.seenRules };
@@ -242,6 +254,15 @@ function nextCard(state: State): State {
 	return { ...updateGroup(state, { order, pos: 0 }), pick: null };
 }
 
+function uniqueGroupName(name: string, groups: Group[]): string {
+	let candidate = name;
+	for (let suffix = 2; groups.some((group) => group.name.toLowerCase() === candidate.toLowerCase()); suffix++) {
+		const ending = ` (${suffix})`;
+		candidate = name.slice(0, 40 - ending.length) + ending;
+	}
+	return candidate;
+}
+
 export function reducer(state: State, action: Action): State {
 	const group = activeGroup(state);
 	switch (action.type) {
@@ -270,7 +291,9 @@ export function reducer(state: State, action: Action): State {
 		case "skip":
 			return { ...nextCard(state), screen: "card" };
 		case "award": {
-			const players = group.players.map((p) => (p.id === action.playerId ? { ...p, score: p.score + 1 } : p));
+			const players = group.players.map((p) =>
+				p.id === action.playerId ? { ...p, score: Math.min(Number.MAX_SAFE_INTEGER, p.score + 1) } : p,
+			);
 			return { ...nextCard(updateGroup(state, { players })), screen: "card" };
 		}
 		case "addPlayer": {
@@ -284,7 +307,9 @@ export function reducer(state: State, action: Action): State {
 		case "adjust":
 			return updateGroup(state, {
 				players: group.players.map((p) =>
-					p.id === action.id ? { ...p, score: Math.max(0, p.score + action.delta) } : p,
+					p.id === action.id
+						? { ...p, score: Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, p.score + action.delta)) }
+						: p,
 				),
 			});
 		case "finishGame":
@@ -308,7 +333,14 @@ export function reducer(state: State, action: Action): State {
 				...state,
 				groups: [
 					...state.groups,
-					{ id: action.id, name, players: [], order: shuffle(CARDS.length), pos: 0, games: [] },
+					{
+						id: action.id,
+						name: uniqueGroupName(name, state.groups),
+						players: [],
+						order: shuffle(CARDS.length),
+						pos: 0,
+						games: [],
+					},
 				],
 				activeGroupId: action.id,
 				pick: null,
@@ -326,17 +358,20 @@ export function reducer(state: State, action: Action): State {
 		}
 		case "renameGroup": {
 			const name = action.name.trim().slice(0, 40);
-			return name ? updateGroup(state, { name }) : state;
-		}
-		case "importGroups":
-			return action.groups.length
-				? {
-						...state,
-						groups: [...state.groups, ...action.groups],
-						activeGroupId: action.groups[0].id,
-						pick: null,
-						back: "home",
-					}
+			return name
+				? updateGroup(state, {
+						name: uniqueGroupName(
+							name,
+							state.groups.filter((item) => item.id !== group.id),
+						),
+					})
 				: state;
+		}
+		case "importGroups": {
+			if (!action.groups.length) return state;
+			const groups = [...state.groups];
+			for (const imported of action.groups) groups.push({ ...imported, name: uniqueGroupName(imported.name, groups) });
+			return { ...state, groups, activeGroupId: action.groups[0].id, pick: null, back: "home" };
+		}
 	}
 }

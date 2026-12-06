@@ -178,7 +178,13 @@ function load(): Saved {
 		// Corrupt JSON or blocked storage: start fresh.
 	}
 	let groups = Array.isArray(raw.groups) ? raw.groups.map(readGroup).filter((group) => group !== null) : [];
-	groups = groups.filter((group, index) => groups.findIndex((other) => other.id === group.id) === index);
+	const normalized: Group[] = [];
+	for (const group of groups) {
+		if (!normalized.some((existing) => existing.id === group.id)) {
+			normalized.push({ ...group, name: uniqueGroupName(group.name, normalized) });
+		}
+	}
+	groups = normalized;
 	if (!groups.length) {
 		const players = Array.isArray(raw.players) ? raw.players.filter(isPlayer).slice(0, 10) : [];
 		const legacy = readGroup({ ...initialState.groups[0], players, order: raw.order, pos: raw.pos });

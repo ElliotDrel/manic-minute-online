@@ -306,3 +306,31 @@ test("whitespace in backup names cannot bypass duplicate-name numbering", () => 
 	const saved = { ...state, groups: [{ ...state.groups[0], name: " My group " }] };
 	assert.equal(activeGroup(hydrate(saved)).name, "My group");
 });
+
+test("loading legacy and current saves distinguishes normalized names without losing group records", async () => {
+	const template = activeGroup(hydrate(legacy));
+	const groups = ["My group", " My group ", "MY GROUP", "My group (2)"].map((name, index) => ({
+		...template,
+		id: String(index),
+		name,
+		pos: index,
+		players: [{ id: "a", name: "Alex", score: index }],
+		games: [{ id: "game", finishedAt: "2026-12-06T12:00:00Z", players: legacy.players }],
+	}));
+	for (const key of ["manic-minute:v1", STORAGE_KEY]) {
+		const state = hydrate({ groups: [...groups, groups[0]], activeGroupId: "1", seenRules: true }, key);
+		assert.equal(state.groups.length, 4);
+		assert.equal(new Set(state.groups.map((group) => group.name.toLowerCase())).size, 4);
+		assert.equal(activeGroup(state).id, "1");
+		assert.equal(activeGroup(state).name, "My group (2)");
+		for (const [index, group] of state.groups.entries()) {
+			assert.equal(group.id, groups[index].id);
+			assert.equal(group.pos, index);
+			assert.deepEqual(group.players, groups[index].players);
+			assert.deepEqual(group.games, groups[index].games);
+			assert.deepEqual(group.order, groups[index].order);
+		}
+		assert.equal(await save(state), "saved");
+		assert.deepEqual(reducer(initialState, { type: "hydrate" }).groups, state.groups);
+	}
+});

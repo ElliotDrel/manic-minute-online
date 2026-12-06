@@ -282,3 +282,27 @@ test("first visits land at home and first Play opens rules without losing the gr
 	state = reducer(reducer(state, { type: "home" }), { type: "play", mode: "timer" });
 	assert.equal(state.screen, "card");
 });
+
+test("migration refuses a stale legacy snapshot and reload reads the last legacy update", async () => {
+	const state = hydrate(legacy, "manic-minute:v1");
+	localStorage.setItem(
+		"manic-minute:v1",
+		JSON.stringify({ ...legacy, players: [{ id: "a", name: "Alex", score: 4 }] }),
+	);
+	assert.equal(await save(state), "conflict");
+	assert.equal(localStorage.getItem(STORAGE_KEY), null);
+	const refreshed = reducer(initialState, { type: "hydrate" });
+	assert.equal(activeGroup(refreshed).players[0].score, 4);
+	assert.equal(await save(refreshed), "saved");
+	assert.equal(JSON.parse(localStorage.getItem(STORAGE_KEY)).groups[0].players[0].score, 4);
+});
+
+test("whitespace in backup names cannot bypass duplicate-name numbering", () => {
+	let state = hydrate(legacy);
+	const raw = JSON.parse(exportBackup(state));
+	raw.groups[0].name = " My group ";
+	state = reducer(state, { type: "importGroups", groups: importBackup(JSON.stringify(raw)) });
+	assert.equal(activeGroup(state).name, "My group (2)");
+	const saved = { ...state, groups: [{ ...state.groups[0], name: " My group " }] };
+	assert.equal(activeGroup(hydrate(saved)).name, "My group");
+});

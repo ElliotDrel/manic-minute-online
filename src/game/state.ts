@@ -61,6 +61,7 @@ const LEGACY_STORAGE_KEY = "manic-minute:v1";
 
 // The last value this tab read or wrote. Refuse to overwrite changes made by another tab.
 let lastSnapshot: string | null = null;
+let legacySnapshot: string | null = null;
 export type SaveStatus = "saved" | "unavailable" | "conflict";
 
 export function newId(): string {
@@ -151,7 +152,7 @@ function readGroup(value: unknown): Group | null {
 		validDeck && Number.isInteger(value.pos) && (value.pos as number) >= 0 && (value.pos as number) < CARDS.length
 			? (value.pos as number)
 			: 0;
-	return { id: value.id, name: value.name, players: value.players, games: value.games, order, pos };
+	return { id: value.id, name: value.name.trim(), players: value.players, games: value.games, order, pos };
 }
 
 export function activeGroup(state: State): Group {
@@ -170,7 +171,8 @@ function load(): Saved {
 	let raw: Record<string, unknown> = {};
 	try {
 		lastSnapshot = localStorage.getItem(STORAGE_KEY);
-		const parsed: unknown = JSON.parse(lastSnapshot ?? localStorage.getItem(LEGACY_STORAGE_KEY) ?? "{}");
+		legacySnapshot = lastSnapshot === null ? localStorage.getItem(LEGACY_STORAGE_KEY) : null;
+		const parsed: unknown = JSON.parse(lastSnapshot ?? legacySnapshot ?? "{}");
 		if (isRecord(parsed)) raw = parsed;
 	} catch {
 		// Corrupt JSON or blocked storage: start fresh.
@@ -205,6 +207,7 @@ function saveSnapshot(state: State): SaveStatus {
 		const saved: Saved = { groups: state.groups, activeGroupId: state.activeGroupId, seenRules: state.seenRules };
 		const text = JSON.stringify(saved);
 		if (localStorage.getItem(STORAGE_KEY) !== lastSnapshot) return "conflict";
+		if (lastSnapshot === null && localStorage.getItem(LEGACY_STORAGE_KEY) !== legacySnapshot) return "conflict";
 		if (text !== lastSnapshot) {
 			localStorage.setItem(STORAGE_KEY, text);
 			lastSnapshot = text;
@@ -256,8 +259,9 @@ function nextCard(state: State): State {
 }
 
 function uniqueGroupName(name: string, groups: Group[]): string {
+	name = name.trim();
 	let candidate = name;
-	for (let suffix = 2; groups.some((group) => group.name.toLowerCase() === candidate.toLowerCase()); suffix++) {
+	for (let suffix = 2; groups.some((group) => group.name.trim().toLowerCase() === candidate.toLowerCase()); suffix++) {
 		const ending = ` (${suffix})`;
 		candidate = name.slice(0, 40 - ending.length) + ending;
 	}

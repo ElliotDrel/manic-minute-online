@@ -7,6 +7,7 @@ import AwardScreen from "./AwardScreen";
 import CardScreen from "./CardScreen";
 import HomeScreen from "./HomeScreen";
 import PlayersScreen from "./PlayersScreen";
+import RulesScreen from "./RulesScreen";
 import TimerScreen from "./TimerScreen";
 
 export default function Game() {
@@ -40,6 +41,8 @@ export default function Game() {
   switch (state.screen) {
     case "home":
       return <HomeScreen state={state} dispatch={dispatch} />;
+    case "rules":
+      return <RulesScreen state={state} dispatch={dispatch} />;
     case "players":
       return <PlayersScreen state={state} dispatch={dispatch} />;
     case "card":

@@ -4,14 +4,14 @@ export type Card = readonly [string, string];
 export const CARDS: readonly Card[] = cards as unknown as Card[];
 
 export type Mode = "timer" | "cards";
-export type Screen = "home" | "players" | "card" | "timer" | "award";
+export type Screen = "home" | "rules" | "players" | "card" | "timer" | "award";
 export type Player = { id: string; name: string; score: number };
 export type TopicPick = 0 | 1 | null;
 
 export type State = {
   ready: boolean;
   screen: Screen;
-  /** Where the players screen returns to. */
+  /** Where the players and rules screens return to. */
   back: Screen;
   mode: Mode;
   /** Shuffled card indexes; `pos` walks through them so nothing repeats until the deck runs out. */
@@ -19,9 +19,11 @@ export type State = {
   pos: number;
   pick: TopicPick;
   players: Player[];
+  /** First-timers get the How to play walkthrough once, automatically. */
+  seenRules: boolean;
 };
 
-type Saved = Pick<State, "order" | "pos" | "players">;
+type Saved = Pick<State, "order" | "pos" | "players" | "seenRules">;
 
 export type Action =
   | { type: "hydrate" }
@@ -29,6 +31,8 @@ export type Action =
   | { type: "play"; mode: Mode }
   | { type: "players" }
   | { type: "closePlayers" }
+  | { type: "rules" }
+  | { type: "closeRules" }
   | { type: "pick"; topic: 0 | 1 }
   | { type: "start" }
   | { type: "finish" }
@@ -50,6 +54,7 @@ export const initialState: State = {
   pos: 0,
   pick: null,
   players: [],
+  seenRules: false,
 };
 
 function shuffle(n: number): number[] {
@@ -82,15 +87,16 @@ function load(): Saved {
     // Corrupt JSON or blocked storage: start fresh.
   }
   const players = Array.isArray(raw.players) ? raw.players.filter(isPlayer) : [];
-  if (!isDeck(raw.order)) return { order: shuffle(CARDS.length), pos: 0, players };
+  const seenRules = raw.seenRules === true;
+  if (!isDeck(raw.order)) return { order: shuffle(CARDS.length), pos: 0, players, seenRules };
   const pos = Number.isInteger(raw.pos) && raw.pos! >= 0 && raw.pos! < CARDS.length ? raw.pos! : 0;
-  return { order: raw.order, pos, players };
+  return { order: raw.order, pos, players, seenRules };
 }
 
 export function save(state: State) {
   if (!state.ready) return;
   try {
-    const saved: Saved = { order: state.order, pos: state.pos, players: state.players };
+    const saved: Saved = { order: state.order, pos: state.pos, players: state.players, seenRules: state.seenRules };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   } catch {
     // Private mode or blocked storage: the game still works, it just forgets on reload.
@@ -116,7 +122,8 @@ function nextCard(state: State): State {
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "hydrate": {
-      return { ...state, ...load(), ready: true };
+      const saved = load();
+      return { ...state, ...saved, ready: true, screen: saved.seenRules ? "home" : "rules", back: "home" };
     }
     case "home":
       return { ...state, screen: "home", pick: null };
@@ -126,6 +133,10 @@ export function reducer(state: State, action: Action): State {
       return { ...state, screen: "players", back: state.screen === "players" ? "home" : state.screen };
     case "closePlayers":
       return { ...state, screen: state.back };
+    case "rules":
+      return { ...state, screen: "rules", back: state.screen === "rules" ? "home" : state.screen };
+    case "closeRules":
+      return { ...state, screen: state.back, seenRules: true };
     case "pick":
       return { ...state, pick: action.topic };
     case "start":

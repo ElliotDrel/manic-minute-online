@@ -10,6 +10,7 @@ const PATHS = {
   minus: "M5 12h14",
   expand: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   check: "M5 12l5 5 9-10",
+  help: "M9.5 9a2.5 2.5 0 115 .5c0 1.5-2.5 2-2.5 3.5M12 17h.01",
 } as const;
 
 export type IconName = keyof typeof PATHS;

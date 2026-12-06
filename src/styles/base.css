@@ -57,7 +57,9 @@ button {
 .award__title,
 .plist__score,
 .scores__pts,
-.rules__title,
+.howto__title,
+.howto__big,
+.howto__timer,
 .logo {
   font-family: var(--font-display);
   font-weight: 400;
@@ -213,6 +215,11 @@ button {
 
 .topbar > :last-child {
   justify-self: end;
+}
+
+.topbar__left {
+  display: flex;
+  gap: 8px;
 }
 
 .topbar__title {
@@ -722,30 +729,173 @@ button.topic:active {
   max-width: 480px;
 }
 
-.rules {
-  width: 100%;
-  max-width: 480px;
-  max-height: 100%;
-  overflow-y: auto;
+/* ---------- How to play ---------- */
+
+.howto__count {
+  justify-self: start;
+  font-size: 0.95rem;
+}
+
+.howto__step {
+  flex: 1;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 16px;
-  padding: 24px 20px;
-  background: var(--bg);
+  animation: fade-in 220ms ease;
+}
+
+.howto__art {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 260px;
+}
+
+.howto__title {
+  font-size: clamp(2.2rem, 11vw, 3rem);
+  line-height: 1;
+}
+
+.howto__body {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.howto__big {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 200px;
+  height: 200px;
+  border-radius: 50% 50% 50% 12%;
+  background: var(--primary);
   border: var(--border-w) solid var(--line);
   box-shadow: var(--card-shadow);
+  font-size: 5.5rem;
+  transform: rotate(-8deg);
 }
 
-.rules__title {
-  font-size: 1.8rem;
-}
-
-.rules__list {
+.howto__timer {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-left: 1.3em;
+  align-items: center;
+  gap: 16px;
+  padding: 28px 20px;
+  background: var(--timer-bg);
+  color: var(--timer-text);
+  border: var(--border-w) solid var(--line);
+  box-shadow: var(--card-shadow);
+  font-size: 6rem;
+  line-height: 1;
+}
+
+.howto__bar {
+  width: 100%;
+  height: var(--bar-h);
+  background: linear-gradient(to right, var(--bar-fill) 80%, var(--bar-track) 80%);
+}
+
+.howto__slips,
+.howto__calls {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.howto__slips li,
+.howto__call {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: var(--border-w) solid var(--line);
+  box-shadow: var(--shadow);
   font-weight: 700;
+}
+
+.howto__slips b,
+.howto__call b {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-transform: var(--display-transform);
+  font-size: 1.2rem;
+}
+
+.howto__call[data-kind="yes"] {
+  background: var(--topic-b);
+}
+
+.howto__call[data-kind="no"] {
+  background: var(--topic-a);
+}
+
+.howto__win {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 32px;
+  background: var(--surface);
+  border: var(--border-w) solid var(--line);
+  box-shadow: var(--card-shadow);
+  font-family: var(--font-display);
+  font-size: 4.5rem;
+  line-height: 1;
+}
+
+.howto__dots {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.howto__dot {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+}
+
+.howto__dot::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: var(--surface);
+  border: 3px solid var(--line);
+}
+
+.howto__dot[aria-selected="true"]::before {
+  background: var(--primary);
+  width: 18px;
+  height: 18px;
+}
+
+.howto__nav {
+  display: flex;
+  gap: 14px;
+}
+
+.howto__nav .btn--square {
+  min-height: 76px;
+  width: 76px;
+}
+
+@media (max-height: 700px) {
+  .howto__art {
+    min-height: 0;
+  }
+
+  .howto__big {
+    width: 140px;
+    height: 140px;
+    font-size: 4rem;
+  }
+
+  .howto__timer {
+    font-size: 4rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

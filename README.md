@@ -4,6 +4,7 @@ A phone-first Manic Minute web app: draw a card, pick one of its two topics, and
 
 ## Modes
 
+- **How to play:** a six-step walkthrough for people who have never played. It opens automatically on the first visit, and you can reopen it from the home screen or the `?` button during a game.
 - **Play with timer:** the speaker taps a topic, then Start. The timer goes full screen, and a tap anywhere rings the bell and pauses it. Resume continues from the time left. Tap the topic at the top to see the whole card.
 - **Just the cards:** deal cards only, for when you're using a physical timer.
 - **Scoreboard (optional):** add players. When a minute ends, tap whoever was talking at the buzzer to give them a point.
@@ -13,7 +14,7 @@ A phone-first Manic Minute web app: draw a card, pick one of its two topics, and
 ```bash
 pnpm install
 pnpm dev        # http://localhost:3000
-pnpm lint && pnpm exec tsc --noEmit && pnpm build
+pnpm lint && pnpm typecheck && pnpm build
 ```
 
 ## Edit the cards
@@ -34,7 +35,7 @@ Scores, player names and deck progress stay in your browser's local storage. The
 
 ## Contributing
 
-Keep the game phone-first. For card changes, edit `src/data/cards.json` using original topics and keep two topics per card. Before submitting changes, run `pnpm lint`, `pnpm exec tsc --noEmit` and `pnpm build`.
+Keep the game phone-first. For card changes, edit `src/data/cards.json` using original topics and keep two topics per card. Before submitting changes, run `pnpm lint`, `pnpm typecheck` and `pnpm build`.
 
 ## License and credits
 

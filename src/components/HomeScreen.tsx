@@ -1,14 +1,12 @@
 "use client";
 
-import { useState, type Dispatch } from "react";
-import { APP_NAME, APP_TAGLINE, ROUND_SECONDS } from "@/config";
+import type { Dispatch } from "react";
+import { APP_NAME, APP_TAGLINE } from "@/config";
 import type { Action, State } from "@/game/state";
 import { unlockAudio } from "@/game/sound";
 import Icon from "./Icon";
-import Sheet from "./Sheet";
 
 export default function HomeScreen({ state, dispatch }: { state: State; dispatch: Dispatch<Action> }) {
-  const [rulesOpen, setRulesOpen] = useState(false);
   const ranked = [...state.players].sort((a, b) => b.score - a.score);
 
   return (
@@ -39,6 +37,9 @@ export default function HomeScreen({ state, dispatch }: { state: State; dispatch
         >
           <Icon name="cards" /> Just the cards
         </button>
+        <button type="button" className="btn btn--secondary" onClick={() => dispatch({ type: "rules" })}>
+          <Icon name="help" /> How to play
+        </button>
       </div>
 
       <section className="panel">
@@ -61,31 +62,6 @@ export default function HomeScreen({ state, dispatch }: { state: State; dispatch
           <p className="muted">Optional. Add players and the app keeps score for you.</p>
         )}
       </section>
-
-      <button type="button" className="btn btn--ghost" onClick={() => setRulesOpen(true)}>
-        How to play
-      </button>
-
-      {rulesOpen && (
-        <Sheet label="How to play" onClose={() => setRulesOpen(false)}>
-          <div className="rules">
-            <h2 className="rules__title">How to play</h2>
-            <ol className="rules__list">
-              <li>Draw a card. The speaker picks one of its two topics.</li>
-              <li>Hit Start and talk about it for {ROUND_SECONDS} seconds straight.</li>
-              <li>
-                Hear a <b>pause</b>, a <b>repeat</b> or a <b>wander off topic</b>? Tap anywhere on the screen to ring
-                the bell.
-              </li>
-              <li>Good call? The challenger takes over the rest of the minute. Bad call? The speaker carries on.</li>
-              <li>Whoever is talking when time runs out wins the card.</li>
-            </ol>
-            <button type="button" className="btn btn--primary" onClick={() => setRulesOpen(false)}>
-              Got it
-            </button>
-          </div>
-        </Sheet>
-      )}
     </main>
   );
 }

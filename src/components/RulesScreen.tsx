@@ -99,7 +99,7 @@ const STEPS: Step[] = [
 export default function RulesScreen({ state, dispatch }: { state: State; dispatch: Dispatch<Action> }) {
 	const [i, setI] = useState(0);
 	const step = STEPS[i];
-	const cardsOnly = state.back !== "home" && state.mode === "cards";
+	const cardsOnly = state.mode === "cards";
 	const last = i === STEPS.length - 1;
 	const close = () => dispatch({ type: "closeRules" });
 

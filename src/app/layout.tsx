@@ -7,7 +7,7 @@ import "@/styles/base.css";
 const archivoBlack = Archivo_Black({ subsets: ["latin"], weight: "400", variable: "--ff-archivo-black" });
 const spaceMono = Space_Mono({ subsets: ["latin"], weight: ["400", "700"], variable: "--ff-space-mono" });
 
-const TITLE = `${APP_NAME}: free talk-for-a-minute party game`;
+const TITLE = `${APP_NAME} | A free party game for one phone`;
 
 export const metadata: Metadata = {
 	metadataBase: new URL(SITE_URL),

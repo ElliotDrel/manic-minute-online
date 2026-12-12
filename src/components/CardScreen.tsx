@@ -19,7 +19,7 @@ export default function CardScreen({ state, card, dispatch }: Props) {
 		<main className="app play">
 			<TopBar state={state} dispatch={dispatch} title={`Card ${group.pos + 1}`} />
 
-			<p className="prompt">{timed ? "Speaker, pick your topic" : "Pick a topic and talk for a minute"}</p>
+			<p className="prompt">{timed ? "Pick your topic" : "Pick a topic and talk for a minute"}</p>
 
 			<div className="play__card">
 				<TopicCard
@@ -45,7 +45,7 @@ export default function CardScreen({ state, card, dispatch }: Props) {
 							"Tap a topic first"
 						) : (
 							<>
-								<Icon name="play" /> Start the minute
+								<Icon name="play" /> Start
 							</>
 						)}
 					</button>
@@ -57,7 +57,7 @@ export default function CardScreen({ state, card, dispatch }: Props) {
 					>
 						{hasPlayers ? (
 							<>
-								<Icon name="trophy" /> Who won it?
+								<Icon name="trophy" /> Who won the card?
 							</>
 						) : (
 							<>

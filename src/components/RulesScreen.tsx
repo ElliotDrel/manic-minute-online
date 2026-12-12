@@ -6,15 +6,14 @@ import type { Action, State } from "@/game/state";
 import Icon from "./Icon";
 import TopicCard from "./TopicCard";
 
-type Step = { title: string; body: ReactNode; art: ReactNode };
+type Step = { title: string; body: ReactNode; cardsBody?: ReactNode; art: ReactNode };
 
 const STEPS: Step[] = [
 	{
 		title: "The goal",
 		body: (
 			<>
-				Talk about one topic for <b>{ROUND_SECONDS} seconds</b> without hesitating, repeating yourself or going off
-				topic.
+				Whoever&apos;s talking when the minute runs out <b>wins the card</b>. Anyone can steal your turn along the way.
 			</>
 		),
 		art: <div className="howto__big">{ROUND_SECONDS}</div>,
@@ -23,16 +22,17 @@ const STEPS: Step[] = [
 		title: "Pick a topic",
 		body: (
 			<>
-				Every card has two topics. The speaker picks <b>one</b> and taps it.
+				Choose someone to go first. They pick <b>one</b> of the two topics on the card.
 			</>
 		),
 		art: <TopicCard card={["Hot tubs", "Mondays"]} pick={0} />,
 	},
 	{
-		title: "Talk!",
+		title: "Start talking",
+		cardsBody: "Use your own timer and bell. Start the timer and talk about your topic for one minute.",
 		body: (
 			<>
-				Hit <b>Start</b> and put the phone in the middle of the table where everyone can reach it.
+				Put the phone where everyone can reach it. Tap <b>Start</b> and talk about your topic for a minute.
 			</>
 		),
 		art: (
@@ -44,36 +44,33 @@ const STEPS: Step[] = [
 	},
 	{
 		title: "Ring the bell",
+		cardsBody: "Catch the speaker doing any of these? Ring your bell and pause your timer.",
 		body: (
 			<>
-				Anyone can tap the screen to <b>ring the bell</b> when the speaker slips.
+				Catch the speaker doing any of these? Tap the timer to <b>ring the bell</b> and stop the clock.
 			</>
 		),
 		art: (
 			<ul className="howto__slips">
-				<li>
-					<b>Hesitation</b> &quot;Um...&quot; or a long pause
-				</li>
-				<li>
-					<b>Repetition</b> Saying the same thing twice
-				</li>
-				<li>
-					<b>Deviation</b> Wandering off topic
-				</li>
+				<li>Stuttering or pausing too long</li>
+				<li>Repeating something they&apos;ve already said</li>
+				<li>Going off topic</li>
 			</ul>
 		),
 	},
 	{
-		title: "Judge the call",
+		title: "Good call?",
+		cardsBody:
+			"Vote on whether the speaker slipped up. A tie goes to the speaker. Restart your timer with the time left.",
 		body: (
 			<>
-				The group votes on the challenge, and a tied vote goes to the speaker. Tap <b>Resume</b> to restart the timer.
+				Vote on whether the speaker slipped up. A tie goes to the speaker. Tap <b>Resume</b> when you&apos;re ready.
 			</>
 		),
 		art: (
 			<div className="howto__calls">
 				<div className="howto__call" data-kind="yes">
-					<b>Right call</b> The challenger takes over the rest of the minute.
+					<b>Right call</b> Whoever rang the bell takes over on the same topic for the time left.
 				</div>
 				<div className="howto__call" data-kind="no">
 					<b>Wrong call</b> The speaker keeps going.
@@ -85,7 +82,8 @@ const STEPS: Step[] = [
 		title: "Win the card",
 		body: (
 			<>
-				Whoever is talking when the <b>buzzer</b> goes wins the card. The player with the most cards wins the game.
+				Whoever&apos;s talking when time runs out wins the card. If you&apos;re keeping score, give them a point.
+				Whoever has the most cards wins.
 			</>
 		),
 		art: (
@@ -101,6 +99,7 @@ const STEPS: Step[] = [
 export default function RulesScreen({ state, dispatch }: { state: State; dispatch: Dispatch<Action> }) {
 	const [i, setI] = useState(0);
 	const step = STEPS[i];
+	const cardsOnly = state.mode === "cards";
 	const last = i === STEPS.length - 1;
 	const close = () => dispatch({ type: "closeRules" });
 
@@ -119,7 +118,7 @@ export default function RulesScreen({ state, dispatch }: { state: State; dispatc
 			<section className="howto__step" key={i} aria-live="polite">
 				<div className="howto__art">{step.art}</div>
 				<h1 className="howto__title">{step.title}</h1>
-				<p className="howto__body">{step.body}</p>
+				<p className="howto__body">{cardsOnly ? (step.cardsBody ?? step.body) : step.body}</p>
 			</section>
 
 			<div className="howto__dots" role="tablist" aria-label="Steps">

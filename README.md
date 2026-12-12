@@ -1,25 +1,35 @@
 # Manic Minute
 
-A phone web app for the [Manic Minute](https://www.amazon.com/SolidRoots-Manic-Minute-Game-Model/dp/B08XG8Q1L3) party game by Solid Roots. A player draws a card, picks one of its two topics, and talks about it for 60 seconds without hesitating, repeating themselves or going off topic. Anyone can tap the screen to ring the bell and challenge.
+I play [Manic Minute](https://www.amazon.com/SolidRoots-Manic-Minute-Game-Model/dp/B08XG8Q1L3) by Solid Roots with friends. I built this version so we could play anywhere without bringing the cards, sand timer and bell. Everything runs on one phone.
 
 Play it at [manic-minute.elliotdrel.com](https://manic-minute.elliotdrel.com).
 
 ## Modes
 
 - How to play walks new players through the rules step by step. It opens the first time someone taps Play and can be reopened from the home screen or the `?` button during a game.
-- Play with timer: the speaker taps a topic, then Start. The timer fills the screen, and a tap anywhere rings the bell and pauses it. Resume continues from the time left. Tap the topic at the top to see the whole card.
-- Just the cards deals cards without a timer, for groups using a physical one.
+- Play with a timer: the speaker taps a topic, then Start. The timer fills the screen, and a tap on the timer rings the bell and pauses it. Resume continues from the time left. Tap the topic at the top to see the whole card.
+- Just the cards deals cards without a timer, for groups using their own timer and bell.
 - The scoreboard is optional. After each minute, tap whoever was talking at the buzzer to give them a point.
 
 ## Groups and game history
 
-Open **Groups & scores** on the home screen to choose a group, create one, or rename it. Each group keeps its own players, current scores, card order, and deck position. Switching groups preserves the game you leave. You can delete an unwanted group after confirmation when more than one group exists; download a backup first to keep its records. Switching during a round returns you to the home screen when you tap Done.
+### Groups
 
-**Finish game & save scores** stores dated final scores in that group's **Game history**, then sets current scores to zero while keeping the players and deck progress. Award or skip a pending round before finishing the game. History contains final results, not a log of individual rounds. Open Game history to browse 10 games at a time with Newer and Older.
+Open **Groups & scores** to choose a group. Under **Manage groups**, you can create or rename a group, or delete one if you have more than one. Back up any history you want to keep before deleting a group.
 
-In **Backup & restore**, **Download backup** saves all groups, current games, and history as a JSON file. Import that file in another browser or device to add copies of its groups. Existing groups are never replaced; importing the same file again adds another copy with a numbered name. New or renamed groups also get a numbered name if it is already taken. Older saves with duplicate names are numbered automatically without changing their scores or history. The original single scoreboard migrates automatically to **My group**. Group saves use a separate storage key so an older app tab cannot overwrite them; the legacy save is left untouched.
+Each group keeps its players, scores and place in the deck. Switching groups during a round takes you home when you tap **Done**.
 
-Everything stays in the same browser profile and site address. Clearing site data removes local saves, private browsing may discard them, and there is no automatic device sync. Keep a downloaded backup for records you want to retain. On browsers or HTTP origins without Web Locks, automatic saving is unavailable; use HTTPS or localhost for local saves. If browser storage is blocked or full, the app shows a warning and you can still download a backup. Browser locks serialize saves across tabs. If another tab changes saved games, this tab stops saving to avoid overwriting them. Download a backup of any changes here before reloading.
+### Scoring
+
+Tap **Finish game** to save the final scores in **Game history** and reset scores to zero. Players and deck progress stay the same. If a card is waiting for a winner, score it or skip it first. History shows ten games at a time and only records final scores.
+
+### Backups
+
+Games stay in this browser on this site. Clearing site data removes them, and private browsing may discard them. Under **Backup & restore**, use **Download backup** to save every group, current game and past result in one JSON file.
+
+Use **Import backup** to add copies on any device. Existing groups stay intact. Duplicate names get a number, even if you import the same backup twice.
+
+If saving stops, download a backup before closing or reloading the page.
 
 ## Run it
 
@@ -33,7 +43,13 @@ pnpm check      # ESLint, Biome, knip, typecheck and build (CI runs this)
 
 ## Edit the cards
 
-Cards are in [`src/data/cards.json`](src/data/cards.json), one card per line with two topics, for example `["Hot tubs", "Mondays"],`. Keep topics to 1-4 words. Commit and redeploy to update the live site. Saved games reshuffle when the deck changes.
+Cards are in [`src/data/cards.json`](src/data/cards.json), one card per line with two topics, for example `["Hot tubs", "Mondays"],`. Keep topics short enough to read at a glance. Commit and redeploy to update the live site. Changing the number of cards reshuffles saved decks. Editing topics in place preserves deck order and progress.
+
+## Local storage
+
+Automatic saves require available browser storage and Web Locks. Use HTTPS or localhost. Locks serialize writes across tabs. If another tab changes the save, this tab stops saving to protect the newer data.
+
+The original scoreboard becomes **My group**. Group saves use a separate key so older tabs cannot overwrite them. The original save stays intact. Duplicate group names in older saves get numbered without changing scores or history.
 
 ## Change the look
 

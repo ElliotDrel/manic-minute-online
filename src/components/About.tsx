@@ -14,10 +14,13 @@ export default function About() {
 				a chance to take over.
 			</p>
 			<h2>How to play</h2>
-			<p>Put one phone in the middle of the table. Pick a topic, tap Start and start talking.</p>
 			<p>
-				If you stutter, repeat yourself, stop or go off topic, anyone can tap the timer to ring the bell. The clock
-				stops while everyone votes on the call.
+				Pick a topic and talk for a minute. With <b>Play with a timer</b>, put the phone within reach and tap Start.
+				With <b>Just the cards</b>, use your own timer and bell.
+			</p>
+			<p>
+				If you stutter, repeat yourself, stop or go off topic, anyone can ring the bell. Tap the timer on the phone or
+				pause your own timer. Everyone votes on the call.
 			</p>
 			<p>
 				If most of you agree, whoever rang the bell takes over on the same topic. Otherwise, you keep talking.
@@ -28,7 +31,6 @@ export default function About() {
 				A few friends and one phone. The game comes with {cards.length} cards, a timer, a bell and an optional
 				scoreboard. It&apos;s free to play in your browser.
 			</p>
-			<p>Already have a timer? Choose Just the cards.</p>
 			<p className="about__credit">
 				Based on the{" "}
 				<a href="https://www.amazon.com/SolidRoots-Manic-Minute-Game-Model/dp/B08XG8Q1L3">Manic Minute card game</a> by

@@ -6,7 +6,7 @@ import type { Action, State } from "@/game/state";
 import Icon from "./Icon";
 import TopicCard from "./TopicCard";
 
-type Step = { title: string; body: ReactNode; art: ReactNode };
+type Step = { title: string; body: ReactNode; cardsBody?: ReactNode; art: ReactNode };
 
 const STEPS: Step[] = [
 	{
@@ -29,6 +29,7 @@ const STEPS: Step[] = [
 	},
 	{
 		title: "Start talking",
+		cardsBody: "Use your own timer and bell. Start the timer and talk about your topic for one minute.",
 		body: (
 			<>
 				Put the phone where everyone can reach it. Tap <b>Start</b> and talk about your topic for a minute.
@@ -43,9 +44,10 @@ const STEPS: Step[] = [
 	},
 	{
 		title: "Ring the bell",
+		cardsBody: "Catch the speaker doing any of these? Ring your bell and pause your timer.",
 		body: (
 			<>
-				Catch the speaker doing any of these? Tap the screen to <b>ring the bell</b> and stop the clock.
+				Catch the speaker doing any of these? Tap the timer to <b>ring the bell</b> and stop the clock.
 			</>
 		),
 		art: (
@@ -58,6 +60,8 @@ const STEPS: Step[] = [
 	},
 	{
 		title: "Good call?",
+		cardsBody:
+			"Vote on whether the speaker slipped up. A tie goes to the speaker. Restart your timer with the time left.",
 		body: (
 			<>
 				Vote on whether the speaker slipped up. A tie goes to the speaker. Tap <b>Resume</b> when you&apos;re ready.
@@ -78,8 +82,8 @@ const STEPS: Step[] = [
 		title: "Win the card",
 		body: (
 			<>
-				Whoever&apos;s talking at the <b>buzzer</b> gets the card and a point. When you stop playing, whoever has the
-				most cards wins.
+				Whoever&apos;s talking when time runs out wins the card. If you&apos;re keeping score, give them a point.
+				Whoever has the most cards wins.
 			</>
 		),
 		art: (
@@ -95,6 +99,7 @@ const STEPS: Step[] = [
 export default function RulesScreen({ state, dispatch }: { state: State; dispatch: Dispatch<Action> }) {
 	const [i, setI] = useState(0);
 	const step = STEPS[i];
+	const cardsOnly = state.back !== "home" && state.mode === "cards";
 	const last = i === STEPS.length - 1;
 	const close = () => dispatch({ type: "closeRules" });
 
@@ -113,7 +118,7 @@ export default function RulesScreen({ state, dispatch }: { state: State; dispatc
 			<section className="howto__step" key={i} aria-live="polite">
 				<div className="howto__art">{step.art}</div>
 				<h1 className="howto__title">{step.title}</h1>
-				<p className="howto__body">{step.body}</p>
+				<p className="howto__body">{cardsOnly ? (step.cardsBody ?? step.body) : step.body}</p>
 			</section>
 
 			<div className="howto__dots" role="tablist" aria-label="Steps">

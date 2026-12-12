@@ -8,7 +8,7 @@ Play it at [manic-minute.elliotdrel.com](https://manic-minute.elliotdrel.com).
 
 - How to play walks new players through the rules step by step. It opens the first time someone taps Play and can be reopened from the home screen or the `?` button during a game.
 - Play with a timer: the speaker taps a topic, then Start. The timer fills the screen, and a tap on the timer rings the bell and pauses it. Resume continues from the time left. Tap the topic at the top to see the whole card.
-- Just the cards deals cards without a timer, for groups using a physical one.
+- Just the cards deals cards without a timer, for groups using their own timer and bell.
 - The scoreboard is optional. After each minute, tap whoever was talking at the buzzer to give them a point.
 
 ## Groups and game history

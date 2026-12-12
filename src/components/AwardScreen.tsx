@@ -24,7 +24,7 @@ export default function AwardScreen({ state, card, dispatch }: Props) {
 			<TopBar state={state} dispatch={dispatch} title={`Card ${group.pos + 1}`} />
 
 			<div className="award__head">
-				<h1 className="award__title">{timed ? "Time's up!" : "Who won it?"}</h1>
+				<h1 className="award__title">{timed ? "Time's up!" : "Who won the card?"}</h1>
 				<p className="award__topic">{topic}</p>
 			</div>
 
@@ -40,7 +40,7 @@ export default function AwardScreen({ state, card, dispatch }: Props) {
 						))}
 					</div>
 					<button type="button" className="btn btn--ghost" onClick={award(null)}>
-						No point, next card
+						Skip without scoring
 					</button>
 				</>
 			) : (

@@ -56,7 +56,7 @@ export default function Game({ about }: { about: ReactNode }) {
 	const warning = saved !== "saved" && (
 		<p className="save-warning">
 			{saved === "conflict"
-				? "Saved games changed in another tab. Changes here are not saving. Download a backup from Groups & scores before reloading."
+				? "Another tab changed your saved games. This tab has stopped saving. Download a backup in Groups & scores before you reload."
 				: "Could not save in this browser. Keep this page open and download a backup from Groups & scores."}
 		</p>
 	);

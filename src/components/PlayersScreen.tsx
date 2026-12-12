@@ -25,9 +25,9 @@ export default function PlayersScreen({ state, dispatch }: { state: State; dispa
 		try {
 			const groups = importBackup(await file.text());
 			dispatch({ type: "importGroups", groups });
-			setMessage(`Added ${groups.length} group${groups.length === 1 ? "" : "s"}. Existing groups kept.`);
+			setMessage(`Added ${groups.length} group${groups.length === 1 ? "" : "s"}. Your other groups are unchanged.`);
 		} catch {
-			setMessage("Could not import. Choose a Manic Minute backup. Nothing changed.");
+			setMessage("We couldn't open that file. Choose a Manic Minute backup. Your scores are unchanged.");
 		}
 	};
 	const full = group.players.length >= MAX_PLAYERS;
@@ -64,7 +64,7 @@ export default function PlayersScreen({ state, dispatch }: { state: State; dispa
 				</select>
 			</label>
 			<details className="panel">
-				<summary>New or rename group</summary>
+				<summary>Manage groups</summary>
 				<form
 					className="stack"
 					onSubmit={(e) => {
@@ -174,7 +174,7 @@ export default function PlayersScreen({ state, dispatch }: { state: State; dispa
 					))}
 				</ul>
 			) : (
-				<p className="muted center">Add each player. Whoever is talking when the buzzer goes gets a point.</p>
+				<p className="muted center">Add everyone who&apos;s playing.</p>
 			)}
 
 			<div className="stack push-bottom">
@@ -187,25 +187,23 @@ export default function PlayersScreen({ state, dispatch }: { state: State; dispa
 						className="btn btn--ghost"
 						disabled={state.back === "award"}
 						onClick={() => {
-							if (!window.confirm("Save these final scores to history and start at 0?")) return;
+							if (!window.confirm("Save this game's scores and reset everyone to zero?")) return;
 							dispatch({ type: "finishGame", id: newId(), finishedAt: new Date().toISOString() });
-							setMessage("Game saved to history. Scores start at 0.");
+							setMessage("Game saved. Everyone's back at zero.");
 						}}
 					>
-						Finish game & save scores
+						Finish game
 					</button>
 				)}
-				{state.back === "award" && (
-					<p className="muted">Tap Done and award or skip this round before finishing the game.</p>
-				)}
+				{state.back === "award" && <p className="muted">Tap Done, then choose who won this card or skip it.</p>}
 			</div>
 			<GameHistory key={group.id} group={group} />
 			<details className="panel">
 				<summary>Backup & restore</summary>
 				<div className="stack">
 					<p className="muted">
-						Saved only in this browser. Download all groups and history to keep a copy or move to another device. Import
-						adds groups without replacing existing ones.
+						Your games are saved in this browser. Download a backup to keep a copy or move them to another device.
+						Importing a backup adds copies of the groups without replacing yours.
 					</p>
 					<button type="button" className="btn btn--secondary" onClick={download}>
 						Download backup

@@ -38,7 +38,7 @@ export default function HomeScreen({
 							dispatch({ type: "play", mode: "timer" });
 						}}
 					>
-						<Icon name="play" /> Play with timer
+						<Icon name="play" /> Play with a timer
 					</button>
 					<button
 						type="button"

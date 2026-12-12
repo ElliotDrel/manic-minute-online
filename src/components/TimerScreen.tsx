@@ -16,6 +16,7 @@ type Props = { state: State; card: Card; dispatch: Dispatch<Action>; notice: Rea
 const DURATION = ROUND_SECONDS * 1000;
 
 export default function TimerScreen({ state, card, dispatch, notice }: Props) {
+	const [bellRang, setBellRang] = useState(false);
 	const [cardOpen, setCardOpen] = useState(false);
 	const closeCard = useCallback(() => setCardOpen(false), []);
 	// The tap that pressed Start must not ring the bell at 1:00.
@@ -40,7 +41,10 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 	// so the round can't expire unseen.
 	useEffect(() => {
 		const onHide = () => {
-			if (document.visibilityState === "hidden" && pause()) actionGuard.arm();
+			if (document.visibilityState === "hidden" && pause()) {
+				setBellRang(false);
+				actionGuard.arm();
+			}
 		};
 		document.addEventListener("visibilitychange", onHide);
 		return () => document.removeEventListener("visibilitychange", onHide);
@@ -57,6 +61,7 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 	const ring = () => {
 		if (!ringGuard.ready() || !pause()) return;
 		actionGuard.arm();
+		setBellRang(true);
 		playBell();
 		vibrate(120);
 	};
@@ -96,16 +101,20 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 
 			{status === "paused" ? (
 				<section className="paused" onPointerDown={(e) => e.stopPropagation()}>
-					<div className="paused__bell">
-						<Icon name="bell" size={56} />
-					</div>
-					<h2 className="paused__title">Ding!</h2>
+					{bellRang && (
+						<div className="paused__bell">
+							<Icon name="bell" size={56} />
+						</div>
+					)}
+					<h2 className="paused__title">{bellRang ? "Good call?" : "Paused"}</h2>
 					<p className="paused__time">
 						{mm}:{ss} left
 					</p>
-					<p className="paused__help">
-						If the challenge is right, the challenger takes over the rest of the minute. If not, the speaker carries on.
-					</p>
+					{bellRang && (
+						<p className="paused__help">
+							If most of you agree, whoever rang the bell takes over. Otherwise, the speaker keeps going.
+						</p>
+					)}
 					<div className="stack paused__actions">
 						<button type="button" className="btn btn--primary btn--xl" onClick={guarded(resume)}>
 							<Icon name="play" /> Resume
@@ -132,7 +141,7 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 							<button type="button" className="btn btn--bell btn--xl" onClick={ring}>
 								<Icon name="bell" /> Bell
 							</button>
-							<p className="timer__hint">Tap anywhere to ring the bell</p>
+							<p className="timer__hint">Tap the timer to ring the bell</p>
 						</>
 					)}
 				</>

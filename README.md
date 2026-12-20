@@ -7,8 +7,9 @@ Play it at [manic-minute.elliotdrel.com](https://manic-minute.elliotdrel.com).
 ## Modes
 
 - How to play walks new players through the rules step by step. It opens the first time someone taps Play and can be reopened from the home screen or the `?` button during a game.
-- Play with a timer: the speaker taps a topic, then Start. The timer fills the screen, and a tap on the timer rings the bell and pauses it. Resume continues from the time left. Tap the topic at the top to see the whole card.
+- Play with a timer: the speaker taps a topic, then Start. The timer fills the screen, and a tap on the timer rings the bell and pauses it. After a challenge, tap **Steal the turn** or **Keep speaker** to continue from the time left. Tap the topic at the top to see the whole card without hiding the timer or bell.
 - Just the cards deals cards without a timer, for groups using their own timer and bell.
+- Classic is the default card pack. Opt into After Dark for flirty topics. Pick a sound preset or mute sounds from Home.
 - The scoreboard is optional. After each minute, tap whoever was talking at the buzzer to give them a point.
 
 ## Groups and game history
@@ -17,7 +18,7 @@ Play it at [manic-minute.elliotdrel.com](https://manic-minute.elliotdrel.com).
 
 Open **Groups & scores** to choose a group. Under **Manage groups**, you can create or rename a group, or delete one if you have more than one. Back up any history you want to keep before deleting a group.
 
-Each group keeps its players, scores and place in the deck. Switching groups during a round takes you home when you tap **Done**.
+Each group keeps its players, scores and place in each pack. The first deal for a new group pushes the last 20 distinct cards seen in this browser to the back of the shuffle. Switching groups during a round takes you home when you tap **Done**.
 
 ### Scoring
 
@@ -43,7 +44,7 @@ pnpm check      # ESLint, Biome, knip, typecheck and build (CI runs this)
 
 ## Edit the cards
 
-Cards are in [`src/data/cards.json`](src/data/cards.json), one card per line with two topics, for example `["Hot tubs", "Mondays"],`. Keep topics short enough to read at a glance. Commit and redeploy to update the live site. Changing the number of cards reshuffles saved decks. Editing topics in place preserves deck order and progress.
+Cards are in [`src/data/cards.json`](src/data/cards.json) (Classic) and [`src/data/after-dark.json`](src/data/after-dark.json). Each card has a permanent `id` and two `topics`, for example `{ "id": "classic-136", "topics": ["Hot tubs", "Mondays"] }`. Keep topics short enough to read at a glance. Give each new card a new ID using its pack prefix; do not reuse IDs. New cards join the back of an in-progress deck, and topic edits keep the card and its progress.
 
 ## Local storage
 
@@ -65,7 +66,9 @@ Groups, player names, scores, dated final results and deck progress are stored i
 
 ## Contributing
 
-Keep the game phone-first. Card changes go in `src/data/cards.json`, with original topics and two topics per card. Run `pnpm format` and `pnpm check` before opening a pull request.
+Keep the game phone-first. Card changes go in the pack JSON files, with two original topics per card. Run `pnpm format` and `pnpm check` before opening a pull request.
+
+To check the live card preview at phone sizes, run the app locally and then `pnpm test:mobile` (Chrome required; set `CHROME` if its executable has a different name).
 
 ## License and credits
 

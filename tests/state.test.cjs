@@ -7,17 +7,26 @@ const { test } = require("node:test");
 const ts = require("typescript");
 
 // Compile the reducer with the project's existing TypeScript; no test dependency needed.
-const filename = path.resolve("src/game/state.ts");
 function loadState() {
-	const compiled = new Module(filename, module);
-	compiled.require = (id) => (id === "@/data/cards.json" ? require("../src/data/cards.json") : require(id));
-	compiled._compile(
-		ts.transpileModule(readFileSync(filename, "utf8"), {
-			compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-		}).outputText,
-		filename,
-	);
-	return compiled.exports;
+	const loaded = new Map();
+	function loadSource(filename) {
+		if (loaded.has(filename)) return loaded.get(filename).exports;
+		const compiled = new Module(filename, module);
+		loaded.set(filename, compiled);
+		compiled.require = (id) => {
+			if (!id.startsWith("@/")) return require(id);
+			const target = path.resolve("src", id.slice(2));
+			return target.endsWith(".json") ? require(target) : loadSource(`${target}.ts`);
+		};
+		compiled._compile(
+			ts.transpileModule(readFileSync(filename, "utf8"), {
+				compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2017, esModuleInterop: true },
+			}).outputText,
+			filename,
+		);
+		return compiled.exports;
+	}
+	return loadSource(path.resolve("src/game/state.ts"));
 }
 const { initialState, reducer, activeGroup, save, exportBackup, importBackup, currentCard, STORAGE_KEY } = loadState();
 let lockTail = Promise.resolve();
@@ -33,8 +42,20 @@ Object.defineProperty(globalThis, "navigator", {
 		},
 	},
 });
-const order = require("../src/data/cards.json").map((_, i) => i);
+const cards = require("../src/data/cards.json");
+const order = cards.map((_, i) => i);
+const stableOrder = cards.map(({ id }) => id);
+const newTopics = require("../src/data/mixed-topics.json");
+const DECK_SIZE = cards.length + newTopics.length / 2;
+const isMixed = (id) => id.startsWith("mix:");
+const classicOnly = (order) => order.filter((id) => !isMixed(id));
+const mixedIds = (order) => order.filter(isMixed).flatMap((id) => id.split(":").slice(1));
 const legacy = { players: [{ id: "a", name: "Alex", score: 3 }], order, pos: 7, seenRules: true };
+
+function activeDeck(state) {
+	const { order, pos } = activeGroup(state);
+	return { order, pos };
+}
 
 function hydrate(value, key = STORAGE_KEY) {
 	const storage = new Map([[key, JSON.stringify(value)]]);
@@ -50,8 +71,8 @@ test("migrates the legacy scoreboard to a separate key and round-trips new recor
 	assert.equal(state.screen, "home");
 	assert.equal(activeGroup(state).name, "My group");
 	assert.deepEqual(activeGroup(state).players, legacy.players);
-	assert.deepEqual(activeGroup(state).order, order);
-	assert.equal(activeGroup(state).pos, 7);
+	assert.deepEqual(classicOnly(activeDeck(state).order), stableOrder);
+	assert.equal(activeDeck(state).pos, 7);
 	state = reducer(state, { type: "renameGroup", name: "Migrated friends" });
 	const legacyText = localStorage.getItem("manic-minute:v1");
 	let stored;
@@ -59,7 +80,7 @@ test("migrates the legacy scoreboard to a separate key and round-trips new recor
 		stored = { key, data: JSON.parse(text) };
 	};
 	assert.equal(await save(state), "saved");
-	assert.equal(stored.key, "manic-minute:v2");
+	assert.equal(stored.key, "manic-minute:v3");
 	assert.equal(localStorage.getItem("manic-minute:v1"), legacyText);
 	assert.deepEqual(hydrate(stored.data).groups, state.groups);
 });
@@ -71,22 +92,22 @@ test("groups isolate players, scores and deck positions across switches and relo
 	const playerId = activeGroup(state).players[0].id;
 	state = reducer(state, { type: "award", playerId });
 	assert.equal(activeGroup(state).players[0].score, 1);
-	assert.equal(activeGroup(state).pos, 1);
+	assert.equal(activeDeck(state).pos, 1);
 	state = reducer(state, { type: "selectGroup", id: "default" });
 	assert.equal(activeGroup(state).players[0].name, "Alex");
 	assert.equal(activeGroup(state).players[0].score, 3);
-	assert.equal(activeGroup(state).pos, 7);
+	assert.equal(activeDeck(state).pos, 7);
 	state = hydrate(state);
 	state = reducer(state, { type: "selectGroup", id: "family" });
 	assert.equal(activeGroup(state).players[0].score, 1);
-	assert.equal(activeGroup(state).pos, 1);
+	assert.equal(activeDeck(state).pos, 1);
 });
 
 test("finishing saves an independent dated result and keeps roster and deck", async () => {
 	let state = hydrate(legacy);
 	state = reducer(state, { type: "finishGame", id: "game1", finishedAt: "2026-12-06T12:00:00.000Z" });
 	assert.equal(activeGroup(state).players[0].score, 0);
-	assert.equal(activeGroup(state).pos, 7);
+	assert.equal(activeDeck(state).pos, 7);
 	state = reducer(state, { type: "adjust", id: "a", delta: 2 });
 	state = reducer(state, { type: "removePlayer", id: "a" });
 	assert.equal(activeGroup(state).games[0].players[0].score, 3);
@@ -131,15 +152,15 @@ test("rejects malformed backups atomically and recovers from corrupt local data"
 	assert.doesNotThrow(() => reducer(initialState, { type: "hydrate" }));
 });
 
-test("changed card count resets decks but preserves scores and history", async () => {
+test("invalid numeric orders reset the deck but preserve scores and history", async () => {
 	let state = hydrate(legacy);
 	state = reducer(state, { type: "finishGame", id: "game1", finishedAt: "2026-12-06T12:00:00Z" });
 	state.groups[0].order = [0];
 	const restored = hydrate(state);
-	assert.equal(activeGroup(restored).order.length, order.length);
-	assert.equal(activeGroup(restored).pos, 0);
+	assert.equal(activeDeck(restored).order.length, DECK_SIZE);
+	assert.equal(activeDeck(restored).pos, 0);
 	assert.deepEqual(activeGroup(restored).games, activeGroup(state).games);
-	assert.equal(importBackup(exportBackup(state))[0].order.length, order.length);
+	assert.equal(importBackup(exportBackup(state))[0].order.length, DECK_SIZE);
 });
 
 test("group changes abandon the pending round and deleting keeps another group", async () => {
@@ -333,4 +354,113 @@ test("loading legacy and current saves distinguishes normalized names without lo
 		assert.equal(await save(state), "saved");
 		assert.deepEqual(reducer(initialState, { type: "hydrate" }).groups, state.groups);
 	}
+});
+
+test("v2 numeric saves and v1 backup copies preserve the same current Classic card and relative order", async () => {
+	const group = {
+		id: "old",
+		name: "Friends",
+		players: legacy.players,
+		games: [],
+		order: [...order].reverse(),
+		pos: 26,
+	};
+	const state = hydrate({ groups: [group], seenRules: true }, "manic-minute:v2");
+	const deck = activeDeck(state);
+	assert.deepEqual(currentCard(state), cards[group.order[group.pos]].topics);
+	assert.equal(deck.pos, group.pos);
+	assert.deepEqual(deck.order.slice(0, group.pos + 1), [...stableOrder].reverse().slice(0, group.pos + 1));
+	assert.deepEqual(classicOnly(deck.order), [...stableOrder].reverse());
+	assert.equal(deck.order.length, DECK_SIZE);
+	assert.equal(await save(state), "saved");
+	assert.deepEqual(activeDeck(reducer(initialState, { type: "hydrate" })), deck);
+	const backup = JSON.stringify({ format: "manic-minute-backup", version: 1, groups: [group] });
+	const copy = importBackup(backup)[0];
+	assert.equal(copy.pos, group.pos);
+	assert.deepEqual(classicOnly(copy.order), classicOnly(deck.order));
+	assert.deepEqual(copy.players, group.players);
+});
+
+test("new fixed cards append without changing the current card or existing order", () => {
+	const state = hydrate(legacy);
+	const expected = activeDeck(state).order;
+	state.groups[0].order = expected.filter((id) => id !== stableOrder.at(-1));
+	const restored = hydrate(state);
+	assert.deepEqual(activeDeck(restored).order, [...activeDeck(state).order, stableOrder.at(-1)]);
+	assert.deepEqual(currentCard(restored), currentCard(state));
+});
+
+test("new groups bury the last 20 cards and favor fresh mixed topics without reshuffling established groups", async () => {
+	let state = hydrate(legacy);
+	state = reducer(state, { type: "play", mode: "cards" });
+	for (let i = 0; i < 23; i++) state = reducer(state, { type: "skip" });
+	const deckA = activeDeck(state);
+	assert.deepEqual(state.recentCards, deckA.order.slice(deckA.pos - 19, deckA.pos + 1).reverse());
+	assert.equal(await save(state), "saved");
+	state = reducer(initialState, { type: "hydrate" });
+	const recent = state.recentCards;
+	const recentlySeen = new Set(mixedIds(recent));
+	const recentlySeenCard = (id) => recent.includes(id) || mixedIds([id]).some((topic) => recentlySeen.has(topic));
+	state = reducer(state, { type: "addGroup", id: "b", name: "New table" });
+	const deckB = activeDeck(state);
+	assert.equal(deckB.pos, 0);
+	const repeatStart = deckB.order.findIndex(recentlySeenCard);
+	assert.ok(repeatStart > 0);
+	assert.ok(deckB.order.slice(repeatStart).every(recentlySeenCard));
+	assert.deepEqual(new Set(classicOnly(deckB.order)), new Set(stableOrder));
+	state = reducer(state, { type: "selectGroup", id: "default" });
+	assert.deepEqual(activeDeck(state), deckA);
+	state = reducer(state, { type: "play", mode: "cards" });
+	assert.deepEqual(state.recentCards, recent);
+});
+
+test("every cycle has all 135 fixed pairs and uses each of the new topics once", () => {
+	const numCycles = 12;
+	const observedPairs = new Set();
+	let state = hydrate({});
+	for (let cycle = 0; cycle < numCycles; cycle++) {
+		const { order, pos } = activeDeck(state);
+		assert.equal(pos, 0);
+		assert.equal(order.length, DECK_SIZE);
+		assert.equal(new Set(order).size, DECK_SIZE);
+		assert.deepEqual(new Set(classicOnly(order)), new Set(stableOrder));
+		assert.deepEqual(mixedIds(order).sort(), newTopics.map(({ id }) => id).sort());
+		for (const id of order) {
+			assert.notEqual(id, "mix:new-001:new-017");
+			if (isMixed(id)) observedPairs.add(id);
+			const group = activeGroup(state);
+			assert.equal(group.order[group.pos], id);
+			state = reducer(state, { type: "skip" });
+		}
+		assert.notEqual(activeDeck(state).order[0], order.at(-1));
+	}
+	assert.ok(observedPairs.size > newTopics.length / 2);
+});
+
+test("a mixed card keeps the same topics when reloading and importing a backup", async () => {
+	let state = hydrate(legacy);
+	for (let i = 0; i < DECK_SIZE && !isMixed(activeGroup(state).order[activeGroup(state).pos]); i++) {
+		state = reducer(state, { type: "skip" });
+	}
+	const deck = activeDeck(state);
+	const expected = mixedIds([deck.order[deck.pos]]).map((id) => newTopics.find((topic) => topic.id === id).topic);
+	assert.deepEqual(currentCard(state), expected);
+	assert.equal(await save(state), "saved");
+	const restored = reducer(initialState, { type: "hydrate" });
+	assert.deepEqual(activeDeck(restored), deck);
+	assert.deepEqual(currentCard(restored), expected);
+	const copy = importBackup(exportBackup(state))[0];
+	assert.deepEqual(copy.order, deck.order);
+	assert.equal(copy.pos, deck.pos);
+});
+
+test("sound settings persist locally; invalid settings recover to Classic and unmuted", async () => {
+	const initial = hydrate({ soundPreset: "bogus", muted: "yes" });
+	assert.equal(initial.soundPreset, "classic");
+	assert.equal(initial.muted, false);
+	const state = reducer(reducer(initial, { type: "setSoundPreset", preset: "game-show" }), { type: "toggleMute" });
+	assert.equal(await save(state), "saved");
+	const restored = reducer(initialState, { type: "hydrate" });
+	assert.equal(restored.soundPreset, "game-show");
+	assert.equal(restored.muted, true);
 });

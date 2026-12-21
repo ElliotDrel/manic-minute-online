@@ -71,6 +71,7 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 		actionGuard.arm();
 		setBellRang(true);
 		setCardOpen(false);
+		unlockAudio(state);
 		playCue(state, "bell");
 		vibrate(120);
 	};
@@ -182,12 +183,7 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 			)}
 
 			{cardOpen && (
-				<section
-					id={previewId}
-					className="timer__preview"
-					aria-label="Full card"
-					onPointerDown={(e) => e.stopPropagation()}
-				>
+				<section id={previewId} className="timer__preview" aria-label="Full card">
 					<TopicCard card={card} pick={state.pick} full />
 				</section>
 			)}

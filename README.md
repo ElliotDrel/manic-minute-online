@@ -18,7 +18,7 @@ Play it at [manic-minute.elliotdrel.com](https://manic-minute.elliotdrel.com).
 
 Open **Groups & scores** to choose a group. Under **Manage groups**, you can create or rename a group, or delete one if you have more than one. Back up any history you want to keep before deleting a group.
 
-Each group keeps its players, scores and place in the deck. When you create a group, the last 20 distinct cards seen in this browser go to the back of the new shuffle where possible. New two-topic cards also favor topics you have not seen recently. Switching groups during a round takes you home when you tap **Done**.
+Each group keeps its players, scores and place in the deck. When you create a group or cycle through its deck, the last 20 distinct cards seen in this browser go to the back of the new shuffle where possible. New two-topic cards also favor topics you have not seen recently. Switching groups during a round takes you home when you tap **Done**.
 
 ### Scoring
 
@@ -30,7 +30,7 @@ Games stay in this browser on this site. Clearing site data removes them, and pr
 
 Use **Import backup** to add copies on any device. Existing groups stay intact. Duplicate names get a number, even if you import the same backup twice.
 
-If saving stops, download a backup before closing or reloading the page.
+If saving stops, download a backup before closing or reloading the page. When upgrading from an older version, finish or back up any game in an older tab, then reload it. After migration, the new and old versions save separately; changes in an older tab are not merged automatically. Import a backup from the older tab to recover those changes as a separate group.
 
 ## Run it
 

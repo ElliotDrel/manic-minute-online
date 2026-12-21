@@ -17,7 +17,7 @@ export function unlockAudio({ muted }: SoundSettings) {
 		// Ambient audio respects the iPhone ring/silent switch. Older Safari uses its default.
 		const nav = navigator as AudioSessionNavigator;
 		if (nav.audioSession && nav.audioSession.type !== "ambient") nav.audioSession.type = "ambient";
-		ctx ??= new AudioContext();
+		if (!ctx || ctx.state === "closed") ctx = new AudioContext();
 		if (ctx.state !== "running") void ctx.resume().catch(() => {});
 	} catch {
 		// Audio support must not stop the clock or block any game action.

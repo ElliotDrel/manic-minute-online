@@ -8,6 +8,7 @@ const classicIds = classic.map(({ id }) => id);
 const cardById = new Map(classic.map(({ id, topics }) => [id, topics as unknown as Card]));
 const topicById = new Map(mixedTopics.map(({ id, topic }) => [id, topic]));
 const RECENT_LIMIT = 20;
+export const DECK_SIZE = classicIds.length + Math.floor(topicById.size / 2);
 // Frozen index-to-ID mapping for the 135 cards in numeric saves and v1 backups.
 const legacyIds = Array.from({ length: 135 }, (_, i) => `classic-${String(i + 1).padStart(3, "0")}`);
 // The worst possible date and roommate are too similar to be useful choices on the same card.
@@ -67,12 +68,14 @@ export function freshDeck(recent: string[] = [], last?: string): Deck {
 	const seenTopics = new Set(recent.flatMap((id) => mixedPair(id) ?? []));
 	const cards = [...classicIds, ...mixedCards([...topicById.keys()], seenTopics)];
 	const wasSeen = (id: string) => seen.has(id) || (mixedPair(id)?.some((topic) => seenTopics.has(topic)) ?? false);
-	const order = [...shuffle(cards.filter((id) => !wasSeen(id))), ...shuffle(cards.filter(wasSeen))];
-	if (order.length > 1 && order[0] === last) {
-		const j = 1 + Math.floor(Math.random() * (order.length - 1));
-		[order[0], order[j]] = [order[j], order[0]];
+	const fresh = shuffle(cards.filter((id) => !wasSeen(id)));
+	const repeated = shuffle(cards.filter(wasSeen));
+	const front = fresh.length ? fresh : repeated;
+	if (front.length > 1 && front[0] === last) {
+		const j = 1 + Math.floor(Math.random() * (front.length - 1));
+		[front[0], front[j]] = [front[j], front[0]];
 	}
-	return { order, pos: 0 };
+	return { order: [...fresh, ...repeated], pos: 0 };
 }
 
 function isLegacyOrder(order: unknown[]): order is number[] {

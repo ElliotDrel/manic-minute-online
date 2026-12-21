@@ -381,6 +381,46 @@ test("v2 numeric saves and v1 backup copies preserve the same current Classic ca
 	assert.deepEqual(copy.players, group.players);
 });
 
+test("malformed newer saves fall back to a usable older scoreboard without altering it", async () => {
+	for (const badV2 of ["{", "{}", '{"groups":[{}]}']) {
+		const legacyText = JSON.stringify(legacy);
+		const storage = new Map([
+			["manic-minute:v2", badV2],
+			["manic-minute:v1", legacyText],
+		]);
+		global.localStorage = {
+			getItem: (key) => storage.get(key) ?? null,
+			setItem: (key, text) => storage.set(key, text),
+		};
+		const state = reducer(initialState, { type: "hydrate" });
+		assert.deepEqual(activeGroup(state).players, legacy.players);
+		assert.deepEqual(currentCard(state), cards[legacy.pos].topics);
+		assert.equal(await save(state), "saved");
+		assert.equal(storage.get("manic-minute:v1"), legacyText);
+		assert.equal(storage.get("manic-minute:v2"), badV2);
+		assert.deepEqual(reducer(initialState, { type: "hydrate" }).groups, state.groups);
+	}
+});
+
+test("recovery from a corrupt current save refuses to overwrite a changed legacy snapshot", async () => {
+	const storage = new Map([
+		[STORAGE_KEY, "{"],
+		["manic-minute:v1", JSON.stringify(legacy)],
+	]);
+	global.localStorage = {
+		getItem: (key) => storage.get(key) ?? null,
+		setItem: (key, text) => storage.set(key, text),
+	};
+	const state = reducer(initialState, { type: "hydrate" });
+	assert.deepEqual(activeGroup(state).players, legacy.players);
+	storage.set("manic-minute:v1", JSON.stringify({ ...legacy, pos: 8 }));
+	assert.equal(await save(state), "conflict");
+	assert.equal(storage.get(STORAGE_KEY), "{");
+	const recovered = reducer(initialState, { type: "hydrate" });
+	assert.deepEqual(currentCard(recovered), cards[8].topics);
+	assert.equal(await save(recovered), "saved");
+});
+
 test("new fixed cards append without changing the current card or existing order", () => {
 	const state = hydrate(legacy);
 	const expected = activeDeck(state).order;
@@ -406,7 +446,10 @@ test("new groups bury the last 20 cards and favor fresh mixed topics without res
 	assert.equal(deckB.pos, 0);
 	const repeatStart = deckB.order.findIndex(recentlySeenCard);
 	assert.ok(repeatStart > 0);
-	assert.ok(deckB.order.slice(repeatStart).every(recentlySeenCard));
+	const expectedRepeats = deckB.order.filter(recentlySeenCard);
+	assert.ok(expectedRepeats.length > 1);
+	assert.deepEqual(new Set(deckB.order.slice(repeatStart)), new Set(expectedRepeats));
+	for (const id of recent.filter((id) => !isMixed(id))) assert.ok(deckB.order.indexOf(id) >= repeatStart);
 	assert.deepEqual(new Set(classicOnly(deckB.order)), new Set(stableOrder));
 	state = reducer(state, { type: "selectGroup", id: "default" });
 	assert.deepEqual(activeDeck(state), deckA);
@@ -432,7 +475,15 @@ test("every cycle has all 135 fixed pairs and uses each of the new topics once",
 			assert.equal(group.order[group.pos], id);
 			state = reducer(state, { type: "skip" });
 		}
-		assert.notEqual(activeDeck(state).order[0], order.at(-1));
+		const nextOrder = activeDeck(state).order;
+		const priorCards = order.slice(-20);
+		const priorTopics = new Set(mixedIds(priorCards));
+		const repeated = (id) => priorCards.includes(id) || mixedIds([id]).some((topic) => priorTopics.has(topic));
+		assert.ok(!repeated(nextOrder[0]));
+		assert.notEqual(nextOrder[0], order.at(-1));
+		const repeatStart = nextOrder.findIndex(repeated);
+		assert.ok(repeatStart > 0);
+		assert.ok(nextOrder.slice(repeatStart).every(repeated));
 	}
 	assert.ok(observedPairs.size > newTopics.length / 2);
 });

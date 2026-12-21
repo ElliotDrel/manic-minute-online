@@ -132,16 +132,22 @@ try {
 		})()`),
 			"bell is visible and not obstructed by full card",
 		);
-		await tap(".btn--bell");
+		await tap(side === 0 ? ".timer__preview .topic__text" : ".btn--bell");
 		await until(() => evaluate("document.querySelector('.timer')?.dataset.status === 'paused'"), "bell pauses timer");
 		assert.ok(await evaluate("!document.querySelector('.timer__preview')"), "bell reveals challenge controls");
+		const pausedSeconds = await evaluate(`(() => {
+			const [minutes, seconds] = document.querySelector('.paused__time').textContent.match(/\\d+/g).map(Number);
+			return minutes * 60 + seconds;
+		})()`);
+		assert.ok(pausedSeconds < before, "paused after the clock actually advanced");
 		await delay(650);
-		await tap(".paused__actions .btn--primary");
+		await tap(side === 0 ? ".paused__actions .btn--primary" : ".paused__actions .btn--secondary");
 		await until(
 			() => evaluate("document.querySelector('.timer')?.dataset.status === 'running'"),
-			"steal resumes timer",
+			"challenge decision resumes timer",
 		);
-		assert.ok((await time()) <= before, "steal resumes the same clock");
+		const resumed = await time();
+		assert.ok(resumed <= pausedSeconds && resumed >= pausedSeconds - 1, "challenge resumes at the paused time");
 		console.log(`PASS at ${width}x${height}: both topics visible, countdown runs, bell pauses the round`);
 	}
 } finally {

@@ -66,7 +66,7 @@ const LEGACY_KEYS = ["manic-minute:v2", "manic-minute:v1"];
 
 // The last value this tab read or wrote. Refuse to overwrite changes made by another tab.
 let lastSnapshot: string | null = null;
-let legacySnapshots: (string | null)[] = [];
+let legacySnapshots: (string | null)[] | null = null;
 export type SaveStatus = "saved" | "unavailable" | "conflict";
 
 export function newId(): string {
@@ -167,18 +167,43 @@ function updateGroup(state: State, change: Partial<Group>): State {
 	};
 }
 
-/** Read legacy data only until this version has its own save; older tabs cannot overwrite it. */
+function readSnapshot(text: string | null): { raw: Record<string, unknown>; groups: Group[] } | null {
+	if (text === null) return null;
+	try {
+		const raw: unknown = JSON.parse(text);
+		if (!isRecord(raw)) return null;
+		const groups = Array.isArray(raw.groups) ? raw.groups.map(readGroup).filter((group) => group !== null) : [];
+		if (groups.length) return { raw, groups };
+		if (isPlayers(raw.players)) {
+			const group = readGroup({ ...initialState.groups[0], players: raw.players, order: raw.order, pos: raw.pos });
+			if (group) return { raw, groups: [group] };
+		}
+	} catch {
+		// Try the next snapshot when this one is corrupt.
+	}
+	return null;
+}
+
+/** Prefer the newest usable snapshot. Older tabs cannot overwrite the current key. */
 function load(): Saved {
-	let raw: Record<string, unknown> = {};
+	let snapshot: ReturnType<typeof readSnapshot> = null;
+	lastSnapshot = null;
+	legacySnapshots = null;
 	try {
 		lastSnapshot = localStorage.getItem(STORAGE_KEY);
-		legacySnapshots = lastSnapshot === null ? LEGACY_KEYS.map((key) => localStorage.getItem(key)) : [];
-		const parsed: unknown = JSON.parse(lastSnapshot ?? legacySnapshots.find((value) => value !== null) ?? "{}");
-		if (isRecord(parsed)) raw = parsed;
+		snapshot = readSnapshot(lastSnapshot);
+		if (!snapshot) {
+			legacySnapshots = LEGACY_KEYS.map((key) => localStorage.getItem(key));
+			for (const text of legacySnapshots) {
+				snapshot = readSnapshot(text);
+				if (snapshot) break;
+			}
+		}
 	} catch {
-		// Corrupt JSON or blocked storage: start fresh.
+		// Storage may be blocked; continue in memory.
 	}
-	let groups = Array.isArray(raw.groups) ? raw.groups.map(readGroup).filter((group) => group !== null) : [];
+	const raw = snapshot?.raw ?? {};
+	let groups = snapshot?.groups ?? [];
 	const normalized: Group[] = [];
 	for (const group of groups) {
 		if (!normalized.some((existing) => existing.id === group.id)) {
@@ -186,11 +211,7 @@ function load(): Saved {
 		}
 	}
 	groups = normalized;
-	if (!groups.length) {
-		const players = Array.isArray(raw.players) ? raw.players.filter(isPlayer).slice(0, 10) : [];
-		const legacy = readGroup({ ...initialState.groups[0], players, order: raw.order, pos: raw.pos });
-		groups = [legacy ?? { ...initialState.groups[0], ...freshDeck() }];
-	}
+	if (!groups.length) groups = [{ ...initialState.groups[0], ...freshDeck() }];
 	const activeGroupId = groups.some((group) => group.id === raw.activeGroupId)
 		? (raw.activeGroupId as string)
 		: groups[0].id;
@@ -222,11 +243,11 @@ function saveSnapshot(state: State): SaveStatus {
 		const saved: Saved = { groups, activeGroupId, seenRules, recentCards, soundPreset, muted };
 		const text = JSON.stringify(saved);
 		if (localStorage.getItem(STORAGE_KEY) !== lastSnapshot) return "conflict";
-		if (lastSnapshot === null && LEGACY_KEYS.some((key, i) => localStorage.getItem(key) !== legacySnapshots[i]))
-			return "conflict";
+		if (legacySnapshots?.some((value, i) => localStorage.getItem(LEGACY_KEYS[i]) !== value)) return "conflict";
 		if (text !== lastSnapshot) {
 			localStorage.setItem(STORAGE_KEY, text);
 			lastSnapshot = text;
+			legacySnapshots = null;
 		}
 		return "saved";
 	} catch {
@@ -267,7 +288,7 @@ function showCard(state: State): State {
 
 function nextCard(state: State): State {
 	const { order, pos } = activeGroup(state);
-	const deck = pos + 1 < order.length ? { order, pos: pos + 1 } : freshDeck([], order[pos]);
+	const deck = pos + 1 < order.length ? { order, pos: pos + 1 } : freshDeck(state.recentCards, order[pos]);
 	return showCard({ ...updateGroup(state, deck), pick: null });
 }
 

@@ -331,6 +331,37 @@ button {
 	font-size: 1.05rem;
 }
 
+.play-options {
+	display: grid;
+	gap: 10px;
+}
+
+.play-options label {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.play-options select {
+	min-height: 40px;
+	max-width: 65%;
+	padding-inline: 5px;
+	border: var(--border-w) solid var(--line);
+	background: var(--bg);
+}
+
+.play-options .play-options__mute {
+	justify-content: flex-start;
+	min-height: 40px;
+}
+
+.play-options__mute input {
+	width: 20px;
+	height: 20px;
+	accent-color: var(--accent);
+}
+
 .scores {
 	list-style: none;
 	display: flex;
@@ -444,7 +475,22 @@ button.topic:active {
 }
 
 .card[data-full] .topic__text {
-	font-size: clamp(2.2rem, 11vw, 3.2rem);
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	font-size: clamp(1.25rem, 6vw, 2.35rem);
+}
+
+.card[data-full] .topic {
+	min-height: 0;
+	padding: 18px 14px;
+}
+
+.card[data-full] .topic[data-picked="true"] {
+	transform: none;
+}
+
+.card[data-full] .topic[data-picked="false"] {
+	opacity: 1;
 }
 
 .topic__check {
@@ -566,6 +612,38 @@ button.topic:active {
 	text-align: center;
 	font-size: 3rem;
 	padding-bottom: 32px;
+}
+
+.timer[data-card-open] {
+	gap: 12px;
+}
+
+.timer[data-card-open] .timer__face {
+	flex: 0 0 auto;
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 14px;
+}
+
+.timer[data-card-open] .timer__num {
+	font-size: clamp(2.75rem, 9vh, 4rem);
+}
+
+.timer[data-card-open] .btn--bell {
+	min-height: 54px;
+}
+
+.timer[data-card-open] .timer__hint {
+	display: none;
+}
+
+.timer__preview {
+	flex: 1 1 200px;
+	min-height: 112px;
+	overflow-y: auto;
+	padding: 0 8px 10px 0;
+	color: var(--text);
+	overscroll-behavior: contain;
 }
 
 @keyframes pulse {
@@ -752,28 +830,6 @@ button.topic:active {
 	text-align: center;
 	font-size: 1.4rem;
 	font-variant-numeric: tabular-nums;
-}
-
-/* ---------- Sheets (rules, full-screen card) ---------- */
-
-.sheet {
-	position: fixed;
-	inset: 0;
-	z-index: 50;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	/* Clears the card's hard shadow above the Close button. */
-	gap: 28px;
-	padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
-	background: var(--sheet-bg);
-	color: var(--text);
-	animation: fade-in 180ms ease;
-}
-
-.sheet__close {
-	max-width: 480px;
 }
 
 /* ---------- How to play ---------- */

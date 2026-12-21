@@ -64,7 +64,8 @@ const STEPS: Step[] = [
 			"Vote on whether the speaker slipped up. A tie goes to the speaker. Restart your timer with the time left.",
 		body: (
 			<>
-				Vote on whether the speaker slipped up. A tie goes to the speaker. Tap <b>Resume</b> when you&apos;re ready.
+				Vote on whether the speaker slipped up. A tie goes to the speaker. Tap <b>Steal the turn</b> or{" "}
+				<b>Keep speaker</b> to resume with the time left.
 			</>
 		),
 		art: (

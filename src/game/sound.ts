@@ -2,18 +2,26 @@
 let ctx: AudioContext | null = null;
 
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
+const SOUND_PRESETS = ["classic", "game-show", "quiet"] as const;
+export type SoundPreset = (typeof SOUND_PRESETS)[number];
+export type SoundSettings = { soundPreset: SoundPreset; muted: boolean };
 
-/**
- * Call from tap handlers: browsers only start or revive audio during a user gesture.
- * Also revives a context that iOS "interrupted" after a call or an app switch.
- */
-export function unlockAudio() {
-	if (typeof window === "undefined") return;
-	// iOS mutes Web Audio when the ring/silent switch is on unless the page asks for playback.
-	const nav = navigator as AudioSessionNavigator;
-	if (nav.audioSession && nav.audioSession.type !== "playback") nav.audioSession.type = "playback";
-	ctx ??= new AudioContext();
-	if (ctx.state !== "running") void ctx.resume().catch(() => {});
+export function isSoundPreset(value: unknown): value is SoundPreset {
+	return SOUND_PRESETS.some((preset) => preset === value);
+}
+
+/** Call from a tap so browsers can start or revive audio after a call or app switch. */
+export function unlockAudio({ muted }: SoundSettings) {
+	if (muted || typeof window === "undefined" || typeof AudioContext === "undefined") return;
+	try {
+		// Ambient audio respects the iPhone ring/silent switch. Older Safari uses its default.
+		const nav = navigator as AudioSessionNavigator;
+		if (nav.audioSession && nav.audioSession.type !== "ambient") nav.audioSession.type = "ambient";
+		if (!ctx || ctx.state === "closed") ctx = new AudioContext();
+		if (ctx.state !== "running") void ctx.resume().catch(() => {});
+	} catch {
+		// Audio support must not stop the clock or block any game action.
+	}
 }
 
 function tone(freq: number, at: number, length: number, peak: number, type: OscillatorType = "sine") {
@@ -30,32 +38,46 @@ function tone(freq: number, at: number, length: number, peak: number, type: Osci
 	osc.stop(at + length + 0.05);
 }
 
-/** A front-desk bell: a bright strike with inharmonic overtones that ring out. */
-export function playBell() {
-	unlockAudio();
-	if (!ctx) return;
-	const t = ctx.currentTime;
-	const base = 1760;
-	tone(base, t, 1.8, 0.35);
-	tone(base * 2.76, t, 0.9, 0.12);
-	tone(base * 5.4, t, 0.4, 0.05);
-	tone(base * 0.5, t, 1.2, 0.08);
-}
+type Cue = "start" | "bell" | "steal" | "tick" | "urgent-tick" | "finish";
 
-/** Time's up: three loud buzzes. */
-export function playBuzzer() {
-	unlockAudio();
-	if (!ctx) return;
+export function playCue({ soundPreset, muted }: SoundSettings, cue: Cue) {
+	if (muted || !ctx || ctx.state === "closed") return;
 	const t = ctx.currentTime;
-	for (let i = 0; i < 3; i++) {
-		tone(196, t + i * 0.32, 0.24, 0.18, "sawtooth");
-		tone(207, t + i * 0.32, 0.24, 0.12, "square");
+	const quiet = soundPreset === "quiet";
+	const show = soundPreset === "game-show";
+	if (quiet) {
+		const freq = { start: 660, bell: 880, steal: 1100, tick: 400, "urgent-tick": 500, finish: 330 }[cue];
+		tone(freq, t, cue === "finish" ? 0.35 : 0.12, 0.045);
+		return;
 	}
-}
-
-/** Countdown tick for the last few seconds. */
-export function playTick(high = false) {
-	unlockAudio();
-	if (!ctx) return;
-	tone(high ? 1320 : 990, ctx.currentTime, 0.08, 0.15, "triangle");
+	switch (cue) {
+		case "start":
+			tone(523, t, 0.16, 0.095, "triangle");
+			tone(show ? 1047 : 784, t + 0.13, 0.24, 0.12, "triangle");
+			break;
+		case "steal":
+			tone(show ? 988 : 659, t, 0.14, 0.12, "triangle");
+			tone(show ? 1319 : 523, t + 0.12, 0.22, 0.14, "triangle");
+			if (show) tone(1568, t + 0.24, 0.3, 0.16, "triangle");
+			break;
+		case "bell": {
+			// The original front-desk bell, with a brighter strike in Game Show.
+			const base = show ? 2093 : 1760;
+			tone(base, t, 1.8, 0.35);
+			tone(base * 2.76, t, 0.9, 0.12);
+			tone(base * 5.4, t, 0.4, 0.05);
+			tone(base * 0.5, t, 1.2, 0.08);
+			break;
+		}
+		case "tick":
+		case "urgent-tick":
+			tone(cue === "urgent-tick" ? 1320 : 990, t, 0.08, 0.15, show ? "square" : "triangle");
+			break;
+		case "finish":
+			for (let i = 0; i < 3; i++) {
+				tone(show ? 392 - i * 65 : 196, t + i * 0.32, 0.24, 0.18, "sawtooth");
+				tone(show ? 466 - i * 65 : 207, t + i * 0.32, 0.24, 0.12, "square");
+			}
+			break;
+	}
 }

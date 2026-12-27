@@ -115,6 +115,21 @@ export function readDeck(raw: unknown): Deck | null {
 	return newPos < nextOrder.length ? { order: nextOrder, pos: newPos } : null;
 }
 
+/** Keep the usable cards of a damaged full deck. A lost position is found again from the groups save. */
+function recoverDeck(raw: unknown): Deck | null {
+	if (!raw || typeof raw !== "object" || !("order" in raw) || !Array.isArray(raw.order)) return null;
+	const saved: unknown[] = raw.order;
+	const order = [...new Set(saved)].filter((id) => typeof id === "string");
+	const current = "pos" in raw && typeof raw.pos === "number" ? saved[raw.pos] : undefined;
+	return readDeck({ order, pos: Math.max(0, order.indexOf(current as string)) });
+}
+
+/** Whether a saved full deck can be read without dropping anything. */
+export function isIntactDeck(raw: { order?: unknown }): boolean {
+	const kept = new Set<unknown>(readDeck(raw)?.order);
+	return Array.isArray(raw.order) && raw.order.every((id) => kept.has(id)) && kept.size > 0;
+}
+
 /** The deck as the first release reads it: its own cards by number, at the current or next one. */
 export function toLegacyDeck({ order, pos }: Deck): { order: number[]; pos: number } {
 	const numbers = order.map((id) => legacyNumbers.get(id));
@@ -125,7 +140,7 @@ export function toLegacyDeck({ order, pos }: Deck): { order: number[]; pos: numb
 
 /** Rejoin the two saved halves of a deck. If the first release has moved on since, follow it. */
 export function restoreDeck(saved: { order?: unknown; pos?: unknown }, full: unknown): Deck | null {
-	const deck = readDeck(full);
+	const deck = recoverDeck(full);
 	const { order, pos } = saved;
 	if (deck && Array.isArray(order)) {
 		const legacy = toLegacyDeck(deck);

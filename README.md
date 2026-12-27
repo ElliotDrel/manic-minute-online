@@ -9,7 +9,7 @@ Play it at [manic-minute.elliotdrel.com](https://manic-minute.elliotdrel.com).
 - How to play walks new players through the rules step by step. It opens the first time someone taps Play and can be reopened from the home screen or the `?` button during a game.
 - Play with a timer: the speaker taps a topic, then Start. The timer fills the screen, and a tap on the timer rings the bell and pauses it. Resume continues from the time left. Tap the topic at the top to see the whole card without hiding the timer or bell.
 - Just the cards deals cards without a timer, for groups using their own timer and bell.
-- Pick a sound preset, or turn sounds off, from the home screen. On iPhone, sounds use the media volume even when the silent switch is on.
+- Pick a sound preset, or turn sounds off, from the home screen. In iPhone browsers that support it, the app asks to play sounds even when the silent switch is on. This isn't guaranteed.
 - The scoreboard is optional. After each minute, tap whoever was talking at the buzzer to give them a point.
 
 ## Groups and game history
@@ -54,7 +54,9 @@ The original scoreboard becomes **My group**. Group saves use a separate key so 
 
 Groups, scores and history are in `manic-minute:v2`, in the format the first release uses. A cached copy of that release can open and change them without losing scores or your place in the deck. Mixed cards, recent cards and the sound setting are in `manic-minute:extras`. On load the two are matched up, and the deck follows wherever the older version left off. Don't change the `v2` format or its card numbers.
 
-If a save is damaged, the valid players, games and groups are kept. The original text is copied to a `manic-minute:damaged:` key before anything is overwritten.
+When a save changes both keys, `manic-minute:pending` briefly holds the previous extras and a fingerprint of the new `v2` text. If the save is interrupted, the new extras count only if `v2` matches that fingerprint. Otherwise the app goes back to the previous extras.
+
+If `v2` or `extras` is damaged, whatever can still be read is kept: players, games, groups, card order, recent cards and the sound setting. The original text is first copied to a key starting with `manic-minute:damaged:`. If that copy can't be made, nothing is overwritten and the app says it can't save. These copies can't be restored from inside the app.
 
 Duplicate group names in older saves get numbered without changing scores or history.
 

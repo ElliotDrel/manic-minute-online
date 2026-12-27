@@ -2,6 +2,7 @@ import {
 	type Card,
 	cardAt,
 	freshDeck,
+	isIntactDeck,
 	readDeck,
 	readRecent,
 	rememberCard,
@@ -74,14 +75,17 @@ export type Action =
 export const STORAGE_KEY = "manic-minute:v2";
 // What the first release doesn't know about: full decks with mixed cards, recent cards and sounds.
 export const EXTRAS_KEY = "manic-minute:extras";
+// Exists only while both keys above are being replaced. See readExtras.
+const PENDING_KEY = "manic-minute:pending";
 const LEGACY_STORAGE_KEY = "manic-minute:v1";
 const DAMAGED_KEY = "manic-minute:damaged";
 
 // The last values this tab read or wrote. Refuse to overwrite changes made by another tab.
 let lastSnapshot: string | null = null;
 let lastExtras: string | null = null;
-// The save could not be read in full, so keep the original before replacing it.
-let damaged = false;
+// These could not be read in full, so keep the originals before replacing them.
+let damagedSnapshot = false;
+let damagedExtras = false;
 // Set only while the legacy save is in use, so a late write by an old tab is caught before the first save.
 let legacySnapshot: string | null | undefined;
 export type SaveStatus = "saved" | "unavailable" | "conflict";
@@ -228,20 +232,80 @@ function readSnapshot(text: string | null, extras: Record<string, unknown> = {})
 	return group && { raw, groups: [group], intact: false };
 }
 
+function isIntactExtras(text: string | null): boolean {
+	if (text === null) return true;
+	const { decks, recentCards, soundPreset } = parseRecord(text);
+	return (
+		Array.isArray(decks) &&
+		decks.every((deck) => isRecord(deck) && typeof deck.id === "string" && isIntactDeck(deck)) &&
+		new Set(decks.map(({ id }) => id)).size === decks.length &&
+		Array.isArray(recentCards) &&
+		readRecent(recentCards).length === recentCards.length &&
+		isSoundPreset(soundPreset)
+	);
+}
+
+/** A short fingerprint, so a large history is not stored twice just to recognize it. */
+function digest(text: string): string {
+	let a = 0xdeadbeef;
+	let b = 0x41c6ce57;
+	for (let i = 0; i < text.length; i++) {
+		a = Math.imul(a ^ text.charCodeAt(i), 2654435761);
+		b = Math.imul(b ^ text.charCodeAt(i), 1597334677);
+	}
+	return `${text.length}-${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
+}
+
+function readPending(text: string | null): { snapshot: string; extras: string | null } | null {
+	const { snapshot, extras } = parseRecord(text);
+	return typeof snapshot === "string" && (typeof extras === "string" || extras === null) ? { snapshot, extras } : null;
+}
+
+/**
+ * The extras that belong with this groups save. Replacing both keys first records the old extras and a
+ * fingerprint of the new groups save. If that save never arrived, the new extras don't count.
+ */
+function readExtras(snapshot: string | null): string | null {
+	const extras = localStorage.getItem(EXTRAS_KEY);
+	const pending = readPending(localStorage.getItem(PENDING_KEY));
+	return !pending || (snapshot !== null && digest(snapshot) === pending.snapshot) ? extras : pending.extras;
+}
+
+/** Copy damaged text aside once. The same text always gets the same key, so retries add no copies. */
+function keepDamaged(name: string, text: string | null) {
+	if (text === null) return;
+	const key = `${DAMAGED_KEY}:${name}:${digest(text)}`;
+	const existing = localStorage.getItem(key);
+	if (existing !== text) localStorage.setItem(existing === null ? key : `${key}:${newId()}`, text);
+}
+
+/** Finish cleaning up after an interrupted save. Runs under the save lock. */
+function settlePending() {
+	const text = localStorage.getItem(PENDING_KEY);
+	if (text === null) return;
+	if (!readPending(text)) keepDamaged("pending", text);
+	if (lastExtras === null) localStorage.removeItem(EXTRAS_KEY);
+	else if (localStorage.getItem(EXTRAS_KEY) !== lastExtras) localStorage.setItem(EXTRAS_KEY, lastExtras);
+	localStorage.removeItem(PENDING_KEY);
+}
+
 /** Read the original scoreboard only when there is no usable current save. */
 function load(): Saved {
 	let snapshot: Snapshot | null = null;
 	let extras: Record<string, unknown> = {};
 	lastSnapshot = null;
 	lastExtras = null;
-	damaged = false;
+	damagedSnapshot = false;
+	damagedExtras = false;
 	legacySnapshot = undefined;
 	try {
 		lastSnapshot = localStorage.getItem(STORAGE_KEY);
-		lastExtras = localStorage.getItem(EXTRAS_KEY);
+		lastExtras = readExtras(lastSnapshot);
 		extras = parseRecord(lastExtras);
 		snapshot = readSnapshot(lastSnapshot, extras);
-		damaged = lastSnapshot !== null && !snapshot?.intact;
+		damagedSnapshot = lastSnapshot !== null && !snapshot?.intact;
+		// Extras only make sense with their groups, so keep both when the groups are damaged.
+		damagedExtras = damagedSnapshot || !isIntactExtras(lastExtras);
 		if (!snapshot) {
 			legacySnapshot = localStorage.getItem(LEGACY_STORAGE_KEY);
 			snapshot = readSnapshot(legacySnapshot);
@@ -300,22 +364,25 @@ function saveSnapshot(state: State): SaveStatus {
 		const decks = groups.map(({ id, order, pos }) => ({ id, order, pos }));
 		const extras = JSON.stringify({ decks, recentCards, soundPreset });
 		if (localStorage.getItem(STORAGE_KEY) !== lastSnapshot) return "conflict";
-		if (localStorage.getItem(EXTRAS_KEY) !== lastExtras) return "conflict";
+		if (readExtras(lastSnapshot) !== lastExtras) return "conflict";
 		if (legacySnapshot !== undefined && localStorage.getItem(LEGACY_STORAGE_KEY) !== legacySnapshot) return "conflict";
-		if (damaged && lastSnapshot !== null) {
-			localStorage.setItem(`${DAMAGED_KEY}:${newId()}`, lastSnapshot);
-			damaged = false;
+		if (damagedSnapshot) keepDamaged("v2", lastSnapshot);
+		if (damagedExtras) keepDamaged("extras", lastExtras);
+		settlePending();
+		const newSnapshot = text !== lastSnapshot;
+		const newExtras = extras !== lastExtras;
+		if (newSnapshot && newExtras) {
+			localStorage.setItem(PENDING_KEY, JSON.stringify({ snapshot: digest(text), extras: lastExtras }));
 		}
-		// Extras go first: if the second write fails, loading follows the older groups and scores.
-		if (extras !== lastExtras) {
-			localStorage.setItem(EXTRAS_KEY, extras);
-			lastExtras = extras;
-		}
-		if (text !== lastSnapshot) {
-			localStorage.setItem(STORAGE_KEY, text);
-			lastSnapshot = text;
-			legacySnapshot = undefined;
-		}
+		if (newExtras) localStorage.setItem(EXTRAS_KEY, extras);
+		if (newSnapshot) localStorage.setItem(STORAGE_KEY, text);
+		// Both are stored. Until here a failure leaves the last values alone, so a retry starts over.
+		lastSnapshot = text;
+		lastExtras = extras;
+		damagedSnapshot = false;
+		damagedExtras = false;
+		if (newSnapshot) legacySnapshot = undefined;
+		if (newSnapshot && newExtras) localStorage.removeItem(PENDING_KEY);
 		return "saved";
 	} catch {
 		return "unavailable";

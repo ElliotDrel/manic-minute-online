@@ -29,6 +29,8 @@ function load(entry) {
 	return loadSource(path.resolve(entry));
 }
 const loadState = () => load("src/game/state.ts");
+const EXTRAS_KEY = "manic-minute:extras";
+const PENDING_KEY = "manic-minute:pending";
 const { initialState, reducer, activeGroup, save, exportBackup, importBackup, currentCard, STORAGE_KEY } = loadState();
 let lockTail = Promise.resolve();
 Object.defineProperty(globalThis, "navigator", {
@@ -63,6 +65,7 @@ function hydrate(value, key = STORAGE_KEY) {
 	global.localStorage = {
 		getItem: (key) => storage.get(key) ?? null,
 		setItem: (key, text) => storage.set(key, text),
+		removeItem: (key) => storage.delete(key),
 	};
 	return reducer(initialState, { type: "hydrate" });
 }
@@ -388,6 +391,7 @@ test("a malformed group save falls back to the original scoreboard without alter
 		global.localStorage = {
 			getItem: (key) => storage.get(key) ?? null,
 			setItem: (key, text) => storage.set(key, text),
+			removeItem: (key) => storage.delete(key),
 		};
 		const state = reducer(initialState, { type: "hydrate" });
 		assert.deepEqual(activeGroup(state).players, legacy.players);
@@ -406,6 +410,7 @@ test("recovery from a corrupt current save refuses to overwrite a changed legacy
 	global.localStorage = {
 		getItem: (key) => storage.get(key) ?? null,
 		setItem: (key, text) => storage.set(key, text),
+		removeItem: (key) => storage.delete(key),
 	};
 	const state = reducer(initialState, { type: "hydrate" });
 	assert.deepEqual(activeGroup(state).players, legacy.players);
@@ -501,10 +506,23 @@ test("a mixed card keeps the same topics when reloading and importing a backup",
 });
 
 test("sound settings persist locally; invalid settings recover to Classic", async () => {
-	const initial = hydrate({ soundPreset: "bogus" });
-	assert.equal(initial.soundPreset, "classic");
+	const initial = hydrate(legacy);
+	assert.equal(await save(initial), "saved");
+	const extras = JSON.parse(localStorage.getItem(EXTRAS_KEY));
+	for (const [soundPreset, expected] of [
+		["quiet", "quiet"],
+		["bogus", "classic"],
+		[7, "classic"],
+	]) {
+		localStorage.setItem(EXTRAS_KEY, JSON.stringify({ ...extras, soundPreset }));
+		assert.equal(reducer(initialState, { type: "hydrate" }).soundPreset, expected);
+	}
+	localStorage.setItem(EXTRAS_KEY, JSON.stringify(extras));
 	for (const preset of ["game-show", "off"]) {
-		assert.equal(await save(reducer(initial, { type: "setSoundPreset", preset })), "saved");
+		assert.equal(
+			await save(reducer(reducer(initialState, { type: "hydrate" }), { type: "setSoundPreset", preset })),
+			"saved",
+		);
 		assert.equal(reducer(initialState, { type: "hydrate" }).soundPreset, preset);
 	}
 });
@@ -653,5 +671,216 @@ test("audible presets play through the iPhone silent switch, and Off never touch
 		delete globalThis.window;
 		delete globalThis.AudioContext;
 		delete navigator.audioSession;
+	}
+});
+
+/** Save a game on a mixed card with recent cards and a sound, then return everything stored. */
+async function savedMixedGame() {
+	let state = reducer(hydrate(legacy), { type: "setSoundPreset", preset: "quiet" });
+	do state = reducer(state, { type: "skip" });
+	while (!isMixed(activeGroup(state).order[activeGroup(state).pos]));
+	assert.equal(await save(state), "saved");
+	return state;
+}
+
+/** Real storage semantics, where `fail(key, writeNumber)` can throw before a write or removal lands. */
+function openStorage(entries, fail = () => false) {
+	const storage = new Map(entries);
+	let writes = 0;
+	const change = (key, apply) => {
+		if (fail(key, ++writes)) throw new Error("interrupted");
+		apply();
+	};
+	global.localStorage = {
+		getItem: (key) => storage.get(key) ?? null,
+		setItem: (key, text) => change(key, () => storage.set(key, text)),
+		removeItem: (key) => change(key, () => storage.delete(key)),
+	};
+	return storage;
+}
+
+function readSaved() {
+	const { groups, recentCards, soundPreset } = reducer(initialState, { type: "hydrate" });
+	return { groups, recentCards, soundPreset };
+}
+
+const damagedCopies = (storage) => [...storage].filter(([key]) => key.startsWith("manic-minute:damaged:"));
+
+test("damaged extras keep what is valid and are copied once before being replaced", async () => {
+	const good = await savedMixedGame();
+	const v2 = localStorage.getItem(STORAGE_KEY);
+	const extras = JSON.parse(localStorage.getItem(EXTRAS_KEY));
+	const [deck] = extras.decks;
+	const same = { deck: activeDeck(good), recent: good.recentCards, sound: "quiet" };
+	const cases = [
+		["{broken", { recent: [], sound: "classic" }],
+		["[]", { recent: [], sound: "classic" }],
+		['"text"', { recent: [], sound: "classic" }],
+		[
+			{ ...extras, soundPreset: "bogus" },
+			{ ...same, sound: "classic" },
+		],
+		[{ ...extras, recentCards: [null, ...extras.recentCards, "gone"] }, same],
+		[
+			{ ...extras, recentCards: "none" },
+			{ ...same, recent: [] },
+		],
+		[
+			{ ...extras, decks: {} },
+			{ ...same, deck: undefined },
+		],
+		[{ ...extras, decks: [null, deck] }, same],
+		[{ ...extras, decks: [{ ...deck, order: [...deck.order, 5, deck.order[0]] }] }, same],
+		[
+			{ decks: extras.decks, recentCards: extras.recentCards },
+			{ ...same, sound: "classic" },
+		],
+	];
+	for (const [value, expected] of cases) {
+		const text = typeof value === "string" ? value : JSON.stringify(value);
+		const entries = [
+			[STORAGE_KEY, v2],
+			[EXTRAS_KEY, text],
+		];
+		// If the copy can't be written, nothing else is touched.
+		let storage = openStorage(entries, (key) => key.startsWith("manic-minute:damaged:"));
+		assert.equal(await save(reducer(initialState, { type: "hydrate" })), "unavailable", text);
+		assert.deepEqual([...storage], entries);
+
+		storage = openStorage(entries);
+		let state = reducer(initialState, { type: "hydrate" });
+		if (expected.deck) assert.deepEqual(activeDeck(state), expected.deck);
+		assert.deepEqual(activeGroup(state).players, legacy.players);
+		assert.deepEqual(classicOnly(activeDeck(state).order), stableOrder);
+		assert.deepEqual(state.recentCards, expected.recent);
+		assert.equal(state.soundPreset, expected.sound);
+		for (let i = 0; i < 3; i++) {
+			assert.equal(await save(state), "saved");
+			state = reducer(reducer(initialState, { type: "hydrate" }), { type: "skip" });
+		}
+		const copies = damagedCopies(storage);
+		assert.deepEqual(
+			copies.map(([, copy]) => copy),
+			[text],
+		);
+		assert.match(copies[0][0], /^manic-minute:damaged:extras:/);
+	}
+	// A lost position is found again from the groups save: the same card, or the original card right after it.
+	openStorage([
+		[STORAGE_KEY, v2],
+		[EXTRAS_KEY, JSON.stringify({ ...extras, decks: [{ ...deck, pos: "x" }] })],
+	]);
+	const found = activeDeck(reducer(initialState, { type: "hydrate" }));
+	assert.deepEqual(found.order, deck.order);
+	assert.equal(found.order[found.pos], stableOrder[JSON.parse(v2).groups[0].pos]);
+	// Healthy saves make no copies.
+	const storage = openStorage([
+		[STORAGE_KEY, v2],
+		[EXTRAS_KEY, JSON.stringify(extras)],
+	]);
+	assert.equal(await save(reducer(reducer(initialState, { type: "hydrate" }), { type: "skip" })), "saved");
+	assert.equal(damagedCopies(storage).length, 0);
+});
+
+test("extras are kept along with the damaged groups they belong to", async () => {
+	await savedMixedGame();
+	const extras = localStorage.getItem(EXTRAS_KEY);
+	const storage = openStorage([
+		[STORAGE_KEY, "{broken"],
+		[EXTRAS_KEY, extras],
+	]);
+	assert.equal(await save(reducer(initialState, { type: "hydrate" })), "saved");
+	assert.deepEqual(new Set(damagedCopies(storage).map(([, text]) => text)), new Set(["{broken", extras]));
+});
+
+test("a save stopped at any write reloads as entirely old or entirely new, and a retry finishes it", async () => {
+	const before = await savedMixedGame();
+	const entries = [
+		[STORAGE_KEY, localStorage.getItem(STORAGE_KEY)],
+		[EXTRAS_KEY, localStorage.getItem(EXTRAS_KEY)],
+	];
+	const pick = ({ groups, recentCards, soundPreset }) => ({ groups, recentCards, soundPreset });
+	// Change scores, position, recent cards, sound and the deck's whole order in one save.
+	const { order: oldOrder } = activeDeck(before);
+	let after = reducer(before, { type: "setSoundPreset", preset: "off" });
+	after = { ...after, groups: [{ ...activeGroup(after), pos: oldOrder.length - 1 }] };
+	after = reducer(after, { type: "award", playerId: "a" });
+	assert.notDeepEqual(classicOnly(activeDeck(after).order), classicOnly(oldOrder));
+	const outcomes = [];
+	for (let stop = 1; stop <= 5; stop++) {
+		// A crash stops every later write too; a full disk may stop only one.
+		for (const crash of [true, false]) {
+			let armed = true;
+			const storage = openStorage(entries, (_key, n) => armed && (crash ? n >= stop : n === stop));
+			reducer(initialState, { type: "hydrate" });
+			const status = await save(after);
+			armed = false;
+			const reloaded = readSaved();
+			const landed = storage.get(STORAGE_KEY) !== entries[0][1];
+			assert.deepEqual(reloaded, landed ? pick(after) : pick(before), `stopped at write ${stop}`);
+			outcomes.push([stop, status, landed]);
+			// Reloading twice changes nothing, and saving again cleans up and completes.
+			assert.deepEqual(readSaved(), reloaded);
+			assert.equal(await save(after), "saved");
+			assert.deepEqual(readSaved(), pick(after));
+			assert.equal(storage.has(PENDING_KEY), false);
+			assert.deepEqual([...storage.keys()].sort(), [EXTRAS_KEY, STORAGE_KEY].sort());
+		}
+	}
+	// Record, extras, groups, clear: stopping at the first three keeps the old save.
+	assert.deepEqual(
+		outcomes.filter((_, i) => i % 2 === 0).map(([, , landed]) => landed),
+		[false, false, false, true, true],
+	);
+	assert.equal(outcomes.at(-1)[1], "saved");
+});
+
+test("the same tab can retry after a failed save without a false conflict", async () => {
+	const before = await savedMixedGame();
+	const entries = [STORAGE_KEY, EXTRAS_KEY].map((key) => [key, localStorage.getItem(key)]);
+	for (const failing of [PENDING_KEY, EXTRAS_KEY, STORAGE_KEY]) {
+		let full = true;
+		const storage = openStorage(entries, (key) => full && key === failing);
+		reducer(initialState, { type: "hydrate" });
+		const next = reducer(before, { type: "award", playerId: "a" });
+		assert.equal(await save(next), "unavailable");
+		// A second open tab still sees the old save and doesn't mistake the failure for a change.
+		const other = loadState();
+		const seen = other.reducer(other.initialState, { type: "hydrate" });
+		assert.deepEqual(seen.groups, before.groups);
+		full = false;
+		assert.equal(await other.save(seen), "saved");
+		assert.equal(await save(next), "saved");
+		assert.equal(await other.save(other.reducer(seen, { type: "skip" })), "conflict");
+		assert.deepEqual(readSaved().groups, next.groups);
+		assert.equal(storage.has(PENDING_KEY), false);
+	}
+});
+
+test("the first release can edit after an interrupted save without picking up its extras", async () => {
+	const before = await savedMixedGame();
+	const entries = [STORAGE_KEY, EXTRAS_KEY].map((key) => [key, localStorage.getItem(key)]);
+	const after = reducer(reducer(before, { type: "setSoundPreset", preset: "off" }), { type: "award", playerId: "a" });
+	for (const failing of [STORAGE_KEY, "clear"]) {
+		let armed = true;
+		const storage = openStorage(entries, (key, n) => armed && (failing === "clear" ? n === 4 : key === failing));
+		reducer(initialState, { type: "hydrate" });
+		await save(after);
+		armed = false;
+		assert.ok(storage.has(PENDING_KEY));
+		const old = JSON.parse(storage.get(STORAGE_KEY));
+		old.groups[0].pos++;
+		old.groups[0].players[0].score++;
+		storage.set(STORAGE_KEY, JSON.stringify(old));
+		const back = reducer(initialState, { type: "hydrate" });
+		// Scores and position always follow the first release. Extras fall back to the last save known to be whole.
+		assert.equal(activeGroup(back).players[0].score, old.groups[0].players[0].score);
+		assert.deepEqual(currentCard(back), cards[old.groups[0].order[old.groups[0].pos]].topics);
+		assert.deepEqual(activeDeck(back).order, activeDeck(before).order);
+		assert.equal(back.soundPreset, "quiet");
+		assert.deepEqual(back.recentCards, before.recentCards);
+		assert.equal(await save(back), "saved");
+		assert.equal(storage.has(PENDING_KEY), false);
+		assert.deepEqual(readSaved().groups, back.groups);
 	}
 });

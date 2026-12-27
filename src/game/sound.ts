@@ -13,9 +13,9 @@ export function isSoundPreset(value: unknown): value is SoundPreset {
 export function unlockAudio(preset: SoundPreset) {
 	if (preset === "off" || typeof window === "undefined" || typeof AudioContext === "undefined") return;
 	try {
-		// Ambient audio respects the iPhone ring/silent switch. Older Safari uses its default.
+		// iOS mutes Web Audio when the ring/silent switch is on unless the page asks for playback.
 		const nav = navigator as AudioSessionNavigator;
-		if (nav.audioSession && nav.audioSession.type !== "ambient") nav.audioSession.type = "ambient";
+		if (nav.audioSession && nav.audioSession.type !== "playback") nav.audioSession.type = "playback";
 		if (!ctx || ctx.state === "closed") ctx = new AudioContext();
 		if (ctx.state !== "running") void ctx.resume().catch(() => {});
 	} catch {
@@ -40,6 +40,8 @@ function tone(freq: number, at: number, length: number, peak: number, type: Osci
 type Cue = "start" | "bell" | "tick" | "urgent-tick" | "finish";
 
 export function playCue(preset: SoundPreset, cue: Cue) {
+	// Timer cues have no tap of their own, so try to revive interrupted audio here too.
+	unlockAudio(preset);
 	if (preset === "off" || !ctx || ctx.state === "closed") return;
 	const t = ctx.currentTime;
 	const show = preset === "game-show";

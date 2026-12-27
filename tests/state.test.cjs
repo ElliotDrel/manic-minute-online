@@ -7,7 +7,7 @@ const { test } = require("node:test");
 const ts = require("typescript");
 
 // Compile the reducer with the project's existing TypeScript; no test dependency needed.
-function loadState() {
+function load(entry) {
 	const loaded = new Map();
 	function loadSource(filename) {
 		if (loaded.has(filename)) return loaded.get(filename).exports;
@@ -26,8 +26,9 @@ function loadState() {
 		);
 		return compiled.exports;
 	}
-	return loadSource(path.resolve("src/game/state.ts"));
+	return loadSource(path.resolve(entry));
 }
+const loadState = () => load("src/game/state.ts");
 const { initialState, reducer, activeGroup, save, exportBackup, importBackup, currentCard, STORAGE_KEY } = loadState();
 let lockTail = Promise.resolve();
 Object.defineProperty(globalThis, "navigator", {
@@ -598,4 +599,59 @@ test("tabs conflict even when only the new-version extras changed", async () => 
 	assert.equal(await save(reducer(first, { type: "setSoundPreset", preset: "off" })), "saved");
 	assert.equal(await other.save(other.reducer(second, { type: "skip" })), "conflict");
 	assert.equal(reducer(initialState, { type: "hydrate" }).soundPreset, "off");
+});
+
+test("audible presets play through the iPhone silent switch, and Off never touches audio", () => {
+	const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+	let contexts = 0;
+	let tones = 0;
+	const created = [];
+	const node = { connect: (next) => next };
+	class FakeAudioContext {
+		state = "suspended";
+		currentTime = 0;
+		constructor() {
+			contexts++;
+			created.push(this);
+		}
+		resume() {
+			this.state = "running";
+			return Promise.resolve();
+		}
+		createGain() {
+			return { ...node, gain: param };
+		}
+		createOscillator() {
+			return { ...node, frequency: {}, start: () => tones++, stop() {} };
+		}
+	}
+	const audioSession = { type: "auto" };
+	Object.assign(globalThis, { window: globalThis, AudioContext: FakeAudioContext });
+	navigator.audioSession = audioSession;
+	try {
+		for (const preset of ["classic", "game-show", "quiet"]) {
+			audioSession.type = "auto";
+			contexts = tones = 0;
+			const { unlockAudio, playCue } = load("src/game/sound.ts");
+			unlockAudio("off");
+			playCue("off", "bell");
+			assert.deepEqual([audioSession.type, contexts, tones], ["auto", 0, 0]);
+			unlockAudio(preset);
+			assert.deepEqual([audioSession.type, contexts], ["playback", 1]);
+			playCue(preset, "bell");
+			assert.ok(tones > 0);
+			// The buzzer revives audio that a call interrupted.
+			created.at(-1).state = "interrupted";
+			playCue(preset, "finish");
+			assert.equal(created.at(-1).state, "running");
+			// Turning sounds off later also silences audio that is already unlocked.
+			tones = 0;
+			for (const cue of ["start", "bell", "tick", "urgent-tick", "finish"]) playCue("off", cue);
+			assert.equal(tones, 0);
+		}
+	} finally {
+		delete globalThis.window;
+		delete globalThis.AudioContext;
+		delete navigator.audioSession;
+	}
 });

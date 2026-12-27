@@ -72,7 +72,6 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 		actionGuard.arm();
 		setBellRang(true);
 		setCardOpen(false);
-		unlockAudio(soundPreset);
 		playCue(soundPreset, "bell");
 		vibrate(120);
 	};

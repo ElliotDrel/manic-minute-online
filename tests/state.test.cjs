@@ -782,6 +782,43 @@ test("damaged extras keep what is valid and are copied once before being replace
 	assert.equal(damagedCopies(storage).length, 0);
 });
 
+test("a damaged position keeps the card order, scores and a copy of the original", async () => {
+	const good = await savedMixedGame();
+	const v2 = JSON.parse(localStorage.getItem(STORAGE_KEY));
+	const extras = localStorage.getItem(EXTRAS_KEY);
+	// A shuffled order, so falling back to a new shuffle or the default order can't pass.
+	const shuffled = [...order].reverse();
+	for (const pos of [undefined, null, -1, 1.5, order.length, 1e9, "7", "x", true, {}, [], [7]]) {
+		const damage = (group) => JSON.stringify({ ...v2, groups: [{ ...group, pos }] });
+		const withExtras = damage(v2.groups[0]);
+		const withoutExtras = damage({ ...v2.groups[0], order: shuffled });
+		for (const text of [withExtras, withoutExtras]) {
+			const entries = [[STORAGE_KEY, text]];
+			if (text === withExtras) entries.push([EXTRAS_KEY, extras]);
+			const storage = openStorage(entries);
+			const state = reducer(initialState, { type: "hydrate" });
+			assert.deepEqual(activeGroup(state).players, good.groups[0].players);
+			if (text === withExtras) {
+				assert.deepEqual(activeDeck(state), activeDeck(good));
+				assert.ok(isMixed(activeDeck(state).order[activeDeck(state).pos]));
+				assert.deepEqual(state.recentCards, good.recentCards);
+			} else {
+				assert.equal(activeDeck(state).pos, 0);
+				assert.deepEqual(
+					classicOnly(activeDeck(state).order),
+					shuffled.map((i) => stableOrder[i]),
+				);
+				assert.deepEqual(currentCard(state), cards[shuffled[0]].topics);
+			}
+			assert.equal(await save(state), "saved");
+			assert.ok(
+				damagedCopies(storage).some(([key, copy]) => key.startsWith("manic-minute:damaged:v2:") && copy === text),
+			);
+			assert.deepEqual(readSaved().groups, state.groups);
+		}
+	}
+});
+
 test("extras are kept along with the damaged groups they belong to", async () => {
 	await savedMixedGame();
 	const extras = localStorage.getItem(EXTRAS_KEY);

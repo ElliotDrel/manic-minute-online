@@ -54,9 +54,9 @@ The original scoreboard becomes **My group**. Group saves use a separate key so 
 
 Groups, scores and history are in `manic-minute:v2`, in the format the first release uses. A cached copy of that release can open and change them without losing scores or your place in the deck. Mixed cards, recent cards and the sound setting are in `manic-minute:extras`. On load the two are matched up, and the deck follows wherever the older version left off. Don't change the `v2` format or its card numbers.
 
-When a save changes both keys, `manic-minute:pending` briefly holds the previous extras and a fingerprint of the new `v2` text. If the save is interrupted, the new extras count only if `v2` matches that fingerprint. Otherwise the app goes back to the previous extras.
+When a save changes both keys, `manic-minute:pending` briefly holds the previous extras and a fingerprint of the new `v2` text. If the save is interrupted, the new extras count only if `v2` matches that fingerprint. Otherwise the app goes back to the previous extras. If both keys were written but the cleanup was interrupted, and an older version then edits the game before this one reopens, the latest sound setting, recent cards or mixed card order may go back to the save before.
 
-If `v2` or `extras` is damaged, whatever can still be read is kept: players, games, groups, card order, recent cards and the sound setting. The original text is first copied to a key starting with `manic-minute:damaged:`. If that copy can't be made, nothing is overwritten and the app says it can't save. These copies can't be restored from inside the app.
+If `v2` or `extras` is damaged, the app recovers what it can. A group needs a readable ID and name. Within it, valid players and games are kept, and so is the card order if it is intact. Valid recent cards and the sound setting are kept too. Anything else may remain only in the raw copy. The original text is first copied to a key starting with `manic-minute:damaged:`. If that copy can't be made, nothing is overwritten and the app says it can't save. These copies can't be restored from inside the app.
 
 Duplicate group names in older saves get numbered without changing scores or history.
 

@@ -145,12 +145,14 @@ export function restoreDeck(saved: { order?: unknown; pos?: unknown }, full: unk
 	if (deck && Array.isArray(order)) {
 		const legacy = toLegacyDeck(deck);
 		if (order.length === legacy.order.length && legacy.order.every((n, i) => n === order[i])) {
+			// When only the old position is damaged, keep the matching full deck.
+			if (typeof pos !== "number" || !Number.isInteger(pos) || pos < 0 || pos >= order.length) return deck;
 			if (pos === legacy.pos) return deck;
-			const moved = deck.order.indexOf(legacyIds[order[pos as number]]);
+			const moved = deck.order.indexOf(legacyIds[order[pos]]);
 			if (moved >= 0) return { order: deck.order, pos: moved };
 		}
 	}
-	return readDeck(saved);
+	return readDeck(saved) ?? readDeck({ order, pos: 0 });
 }
 
 export function readRecent(value: unknown): string[] {

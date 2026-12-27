@@ -9,10 +9,9 @@ const cardById = new Map(classic.map(({ id, topics }) => [id, topics as unknown 
 const topicById = new Map(mixedTopics.map(({ id, topic }) => [id, topic]));
 const RECENT_LIMIT = 20;
 export const DECK_SIZE = classicIds.length + Math.floor(topicById.size / 2);
-// Frozen index-to-ID mapping for the 135 cards in numeric saves and v1 backups.
+// The first release saves its 135 cards by number. Never change this mapping.
 const legacyIds = Array.from({ length: 135 }, (_, i) => `classic-${String(i + 1).padStart(3, "0")}`);
-// The worst possible date and roommate are too similar to be useful choices on the same card.
-const EXCLUDED_PAIR = "mix:new-001:new-017";
+const legacyNumbers = new Map(legacyIds.map((id, i) => [id, i]));
 
 function pairId(a: string, b: string): string {
 	return a < b ? `mix:${a}:${b}` : `mix:${b}:${a}`;
@@ -20,9 +19,7 @@ function pairId(a: string, b: string): string {
 
 function mixedPair(id: string): [string, string] | null {
 	const [type, a, b, extra] = id.split(":");
-	return type === "mix" && extra === undefined && a < b && id !== EXCLUDED_PAIR && topicById.has(a) && topicById.has(b)
-		? [a, b]
-		: null;
+	return type === "mix" && extra === undefined && a < b && topicById.has(a) && topicById.has(b) ? [a, b] : null;
 }
 
 export function cardAt(deck: Deck): Card {
@@ -50,14 +47,6 @@ function mixedCards(topicIds: string[], recentTopics: ReadonlySet<string> = new 
 		...shuffle(topicIds.filter((id) => !recentTopics.has(id))),
 		...shuffle(topicIds.filter((id) => recentTopics.has(id))),
 	];
-	const blocked = topics.findIndex(
-		(topic, i) => i % 2 === 0 && i + 1 < topics.length && pairId(topic, topics[i + 1]) === EXCLUDED_PAIR,
-	);
-	if (blocked >= 0) {
-		if (topics.length < 3) return [];
-		const swap = blocked === 0 ? 2 : blocked - 1;
-		[topics[blocked + 1], topics[swap]] = [topics[swap], topics[blocked + 1]];
-	}
 	const order: string[] = [];
 	for (let i = 0; i + 1 < topics.length; i += 2) order.push(pairId(topics[i], topics[i + 1]));
 	return order;
@@ -85,9 +74,9 @@ function isLegacyOrder(order: unknown[]): order is number[] {
 	);
 }
 
-/** Preserve saved order/position by ID, adding mixed cards behind the current card. */
-export function readDeck(raw: unknown): Deck {
-	if (!raw || typeof raw !== "object" || !("order" in raw) || !("pos" in raw)) return freshDeck();
+/** Preserve saved order/position by ID, adding mixed cards behind the current card. Null if unusable. */
+export function readDeck(raw: unknown): Deck | null {
+	if (!raw || typeof raw !== "object" || !("order" in raw) || !("pos" in raw)) return null;
 	const { order, pos } = raw;
 	if (
 		!Array.isArray(order) ||
@@ -97,13 +86,13 @@ export function readDeck(raw: unknown): Deck {
 		pos < 0 ||
 		pos >= order.length
 	)
-		return freshDeck();
+		return null;
 	const ids: string[] = isLegacyOrder(order)
 		? order.map((i) => legacyIds[i])
 		: order.every((id) => typeof id === "string")
 			? order
 			: [];
-	if (!ids.length) return freshDeck();
+	if (!ids.length) return null;
 	const usedTopics = new Set<string>();
 	const kept: string[] = [];
 	let newPos = 0;
@@ -116,14 +105,37 @@ export function readDeck(raw: unknown): Deck {
 		kept.push(id);
 		if (i < pos) newPos++;
 	}
-	if (!kept.length) return freshDeck();
+	if (!kept.length) return null;
 	const existing = new Set(kept);
 	const missingClassic = shuffle(classicIds.filter((id) => !existing.has(id)));
 	const newMixed = mixedCards([...topicById.keys()].filter((id) => !usedTopics.has(id)));
 	const upcoming = kept.slice(newPos + 1);
 	for (const id of newMixed) upcoming.splice(Math.floor(Math.random() * (upcoming.length + 1)), 0, id);
 	const nextOrder = [...kept.slice(0, newPos + 1), ...upcoming, ...missingClassic];
-	return newPos < nextOrder.length ? { order: nextOrder, pos: newPos } : freshDeck();
+	return newPos < nextOrder.length ? { order: nextOrder, pos: newPos } : null;
+}
+
+/** The deck as the first release reads it: its own cards by number, at the current or next one. */
+export function toLegacyDeck({ order, pos }: Deck): { order: number[]; pos: number } {
+	const numbers = order.map((id) => legacyNumbers.get(id));
+	const isNumber = (n: number | undefined) => n !== undefined;
+	const legacy = numbers.filter(isNumber);
+	return { order: legacy, pos: Math.min(numbers.slice(0, pos).filter(isNumber).length, legacy.length - 1) };
+}
+
+/** Rejoin the two saved halves of a deck. If the first release has moved on since, follow it. */
+export function restoreDeck(saved: { order?: unknown; pos?: unknown }, full: unknown): Deck | null {
+	const deck = readDeck(full);
+	const { order, pos } = saved;
+	if (deck && Array.isArray(order)) {
+		const legacy = toLegacyDeck(deck);
+		if (order.length === legacy.order.length && legacy.order.every((n, i) => n === order[i])) {
+			if (pos === legacy.pos) return deck;
+			const moved = deck.order.indexOf(legacyIds[order[pos as number]]);
+			if (moved >= 0) return { order: deck.order, pos: moved };
+		}
+	}
+	return readDeck(saved);
 }
 
 export function readRecent(value: unknown): string[] {

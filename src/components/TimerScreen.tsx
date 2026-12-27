@@ -51,6 +51,7 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 		const onHide = () => {
 			if (document.visibilityState === "hidden" && pause()) {
 				setBellRang(false);
+				setCardOpen(false);
 				actionGuard.arm();
 			}
 		};

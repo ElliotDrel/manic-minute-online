@@ -519,6 +519,8 @@ button.topic:active {
 }
 
 .timer__topic {
+	/* On very short screens the big number can overflow. Keep the topic on top and tappable. */
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: center;

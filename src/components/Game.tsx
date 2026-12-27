@@ -2,7 +2,16 @@
 
 import { type ReactNode, useEffect, useReducer, useState } from "react";
 import { exitFullscreen, useWakeLock } from "@/game/device";
-import { activeGroup, currentCard, initialState, reducer, type SaveStatus, STORAGE_KEY, save } from "@/game/state";
+import {
+	activeGroup,
+	currentCard,
+	EXTRAS_KEY,
+	initialState,
+	reducer,
+	type SaveStatus,
+	STORAGE_KEY,
+	save,
+} from "@/game/state";
 import AwardScreen from "./AwardScreen";
 import CardScreen from "./CardScreen";
 import HomeScreen from "./HomeScreen";
@@ -26,7 +35,7 @@ export default function Game({ about }: { about: ReactNode }) {
 		};
 		void persist();
 		const changed = (event: StorageEvent) => {
-			if (event.key === STORAGE_KEY || event.key === null) void persist();
+			if (event.key === STORAGE_KEY || event.key === EXTRAS_KEY || event.key === null) void persist();
 		};
 		window.addEventListener("storage", changed);
 		return () => {

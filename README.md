@@ -48,9 +48,15 @@ Original pairs are in [`src/data/cards.json`](src/data/cards.json) as an `id` an
 
 ## Local storage
 
-Automatic saves require available browser storage and Web Locks. Use HTTPS or localhost. Locks serialize writes across tabs. If another tab changes the save, this tab stops saving to protect the newer data. Tabs left open on an older version stop the same way, so keep the storage key when the save format changes.
+Automatic saves require available browser storage and Web Locks. Use HTTPS or localhost. Locks serialize writes across tabs. If another tab changes the save, this tab stops saving to protect the newer data.
 
-The original scoreboard becomes **My group**. Group saves use a separate key so older tabs cannot overwrite them. The original save stays intact. Duplicate group names in older saves get numbered without changing scores or history.
+The original scoreboard becomes **My group**. Group saves use a separate key so older tabs cannot overwrite them. The original save stays intact.
+
+Groups, scores and history are in `manic-minute:v2`, in the format the first release uses. A cached copy of that release can open and change them without losing scores or your place in the deck. Mixed cards, recent cards and the sound setting are in `manic-minute:extras`. On load the two are matched up, and the deck follows wherever the older version left off. Don't change the `v2` format or its card numbers.
+
+If a save is damaged, the valid players, games and groups are kept. The original text is copied to a `manic-minute:damaged:` key before anything is overwritten.
+
+Duplicate group names in older saves get numbered without changing scores or history.
 
 ## Change the look
 

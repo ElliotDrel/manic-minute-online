@@ -178,6 +178,18 @@ try {
 	await tap(".timer__preview");
 	await until(() => evaluate("document.querySelector('.timer')?.dataset.status === 'paused'"), "tap rings the bell");
 	console.log("PASS at 390x440: dragging the full card scrolls it, tapping it rings the bell");
+
+	// Leaving the page pauses the round and closes the card, so Resume is in view on return.
+	await delay(650);
+	await tap(".paused__actions .btn--primary");
+	await until(() => evaluate("document.querySelector('.timer')?.dataset.status === 'running'"), "timer resumed");
+	await tap(".timer__topic");
+	await until(() => evaluate("!!document.querySelector('.timer__preview')"), "full card open");
+	await evaluate(`Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+		document.dispatchEvent(new Event("visibilitychange"));`);
+	await until(() => evaluate("document.querySelector('.timer')?.dataset.status === 'paused'"), "leaving pauses");
+	assert.ok(await evaluate("!document.querySelector('.timer__preview')"), "leaving closes the full card");
+	console.log("PASS: leaving the page pauses the round and closes the full card");
 } finally {
 	socket?.close();
 	chrome.kill();

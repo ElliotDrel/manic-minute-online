@@ -36,8 +36,8 @@ export default function CardScreen({ state, card, dispatch }: Props) {
 						className="btn btn--primary btn--xl"
 						disabled={state.pick === null}
 						onClick={() => {
-							unlockAudio(state);
-							playCue(state, "start");
+							unlockAudio(state.soundPreset);
+							playCue(state.soundPreset, "start");
 							enterFullscreen();
 							dispatch({ type: "start" });
 						}}

@@ -31,10 +31,9 @@ export type State = {
 	seenRules: boolean;
 	recentCards: string[];
 	soundPreset: SoundPreset;
-	muted: boolean;
 };
 
-type Saved = Pick<State, "groups" | "activeGroupId" | "seenRules" | "recentCards" | "soundPreset" | "muted">;
+type Saved = Pick<State, "groups" | "activeGroupId" | "seenRules" | "recentCards" | "soundPreset">;
 
 export type Action =
 	| { type: "hydrate" }
@@ -46,7 +45,6 @@ export type Action =
 	| { type: "closeRules" }
 	| { type: "pick"; topic: 0 | 1 }
 	| { type: "setSoundPreset"; preset: SoundPreset }
-	| { type: "toggleMute" }
 	| { type: "start" }
 	| { type: "finish" }
 	| { type: "skip" }
@@ -61,12 +59,15 @@ export type Action =
 	| { type: "deleteGroup" }
 	| { type: "importGroups"; groups: Group[] };
 
-export const STORAGE_KEY = "manic-minute:v3";
-const LEGACY_KEYS = ["manic-minute:v2", "manic-minute:v1"];
+// Keep this key when the save format changes. Tabs still running an older version then see that the
+// save changed and stop saving, instead of quietly writing to a key nobody reads.
+export const STORAGE_KEY = "manic-minute:v2";
+const LEGACY_STORAGE_KEY = "manic-minute:v1";
 
 // The last value this tab read or wrote. Refuse to overwrite changes made by another tab.
 let lastSnapshot: string | null = null;
-let legacySnapshots: (string | null)[] | null = null;
+// Set only while the legacy save is in use, so a late write by an old tab is caught before the first save.
+let legacySnapshot: string | null | undefined;
 export type SaveStatus = "saved" | "unavailable" | "conflict";
 
 export function newId(): string {
@@ -93,7 +94,6 @@ export const initialState: State = {
 	seenRules: false,
 	recentCards: [],
 	soundPreset: "classic",
-	muted: false,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -167,15 +167,28 @@ function updateGroup(state: State, change: Partial<Group>): State {
 	};
 }
 
+function uniqueById<T extends { id: string }>(items: T[]): T[] {
+	const seen = new Set<string>();
+	return items.filter(({ id }) => !seen.has(id) && seen.add(id));
+}
+
+/** Local saves keep every valid player and game when one entry is damaged. Backups stay all-or-nothing. */
+function recoverGroup(value: unknown): Group | null {
+	if (!isRecord(value)) return null;
+	const players = Array.isArray(value.players) ? uniqueById(value.players.filter(isPlayer)).slice(0, 10) : [];
+	const games = Array.isArray(value.games) ? uniqueById(value.games.filter(isGame)) : [];
+	return readGroup({ ...value, players, games });
+}
+
 function readSnapshot(text: string | null): { raw: Record<string, unknown>; groups: Group[] } | null {
 	if (text === null) return null;
 	try {
 		const raw: unknown = JSON.parse(text);
 		if (!isRecord(raw)) return null;
-		const groups = Array.isArray(raw.groups) ? raw.groups.map(readGroup).filter((group) => group !== null) : [];
+		const groups = Array.isArray(raw.groups) ? raw.groups.map(recoverGroup).filter((group) => group !== null) : [];
 		if (groups.length) return { raw, groups };
-		if (isPlayers(raw.players)) {
-			const group = readGroup({ ...initialState.groups[0], players: raw.players, order: raw.order, pos: raw.pos });
+		if (Array.isArray(raw.players)) {
+			const group = recoverGroup({ ...initialState.groups[0], players: raw.players, order: raw.order, pos: raw.pos });
 			if (group) return { raw, groups: [group] };
 		}
 	} catch {
@@ -184,20 +197,17 @@ function readSnapshot(text: string | null): { raw: Record<string, unknown>; grou
 	return null;
 }
 
-/** Prefer the newest usable snapshot. Older tabs cannot overwrite the current key. */
+/** Read the original scoreboard only when there is no usable current save. */
 function load(): Saved {
 	let snapshot: ReturnType<typeof readSnapshot> = null;
 	lastSnapshot = null;
-	legacySnapshots = null;
+	legacySnapshot = undefined;
 	try {
 		lastSnapshot = localStorage.getItem(STORAGE_KEY);
 		snapshot = readSnapshot(lastSnapshot);
 		if (!snapshot) {
-			legacySnapshots = LEGACY_KEYS.map((key) => localStorage.getItem(key));
-			for (const text of legacySnapshots) {
-				snapshot = readSnapshot(text);
-				if (snapshot) break;
-			}
+			legacySnapshot = localStorage.getItem(LEGACY_STORAGE_KEY);
+			snapshot = readSnapshot(legacySnapshot);
 		}
 	} catch {
 		// Storage may be blocked; continue in memory.
@@ -221,7 +231,6 @@ function load(): Saved {
 		seenRules: raw.seenRules === true,
 		recentCards: readRecent(raw.recentCards),
 		soundPreset: isSoundPreset(raw.soundPreset) ? raw.soundPreset : "classic",
-		muted: raw.muted === true,
 	};
 }
 
@@ -239,15 +248,15 @@ export async function save(state: State): Promise<SaveStatus> {
 function saveSnapshot(state: State): SaveStatus {
 	if (!state.ready) return "saved";
 	try {
-		const { groups, activeGroupId, seenRules, recentCards, soundPreset, muted } = state;
-		const saved: Saved = { groups, activeGroupId, seenRules, recentCards, soundPreset, muted };
+		const { groups, activeGroupId, seenRules, recentCards, soundPreset } = state;
+		const saved: Saved = { groups, activeGroupId, seenRules, recentCards, soundPreset };
 		const text = JSON.stringify(saved);
 		if (localStorage.getItem(STORAGE_KEY) !== lastSnapshot) return "conflict";
-		if (legacySnapshots?.some((value, i) => localStorage.getItem(LEGACY_KEYS[i]) !== value)) return "conflict";
+		if (legacySnapshot !== undefined && localStorage.getItem(LEGACY_STORAGE_KEY) !== legacySnapshot) return "conflict";
 		if (text !== lastSnapshot) {
 			localStorage.setItem(STORAGE_KEY, text);
 			lastSnapshot = text;
-			legacySnapshots = null;
+			legacySnapshot = undefined;
 		}
 		return "saved";
 	} catch {
@@ -325,8 +334,6 @@ export function reducer(state: State, action: Action): State {
 				: { ...state, screen: state.back, seenRules: true };
 		case "setSoundPreset":
 			return { ...state, soundPreset: action.preset };
-		case "toggleMute":
-			return { ...state, muted: !state.muted };
 		case "pick":
 			return { ...state, pick: action.topic };
 		case "start":

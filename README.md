@@ -7,9 +7,9 @@ Play it at [manic-minute.elliotdrel.com](https://manic-minute.elliotdrel.com).
 ## Modes
 
 - How to play walks new players through the rules step by step. It opens the first time someone taps Play and can be reopened from the home screen or the `?` button during a game.
-- Play with a timer: the speaker taps a topic, then Start. The timer fills the screen, and a tap on the timer rings the bell and pauses it. After a challenge, tap **Steal the turn** or **Keep speaker** to continue from the time left. Tap the topic at the top to see the whole card without hiding the timer or bell.
+- Play with a timer: the speaker taps a topic, then Start. The timer fills the screen, and a tap on the timer rings the bell and pauses it. Resume continues from the time left. Tap the topic at the top to see the whole card without hiding the timer or bell.
 - Just the cards deals cards without a timer, for groups using their own timer and bell.
-- Pick a sound preset or mute sounds from Home.
+- Pick a sound preset, or turn sounds off, from the home screen.
 - The scoreboard is optional. After each minute, tap whoever was talking at the buzzer to give them a point.
 
 ## Groups and game history
@@ -30,7 +30,7 @@ Games stay in this browser on this site. Clearing site data removes them, and pr
 
 Use **Import backup** to add copies on any device. Existing groups stay intact. Duplicate names get a number, even if you import the same backup twice.
 
-If saving stops, download a backup before closing or reloading the page. When upgrading from an older version, finish or back up any game in an older tab, then reload it. After migration, the new and old versions save separately; changes in an older tab are not merged automatically. Import a backup from the older tab to recover those changes as a separate group.
+If saving stops, download a backup before closing or reloading the page.
 
 ## Run it
 
@@ -48,7 +48,7 @@ Original pairs are in [`src/data/cards.json`](src/data/cards.json) as an `id` an
 
 ## Local storage
 
-Automatic saves require available browser storage and Web Locks. Use HTTPS or localhost. Locks serialize writes across tabs. If another tab changes the save, this tab stops saving to protect the newer data.
+Automatic saves require available browser storage and Web Locks. Use HTTPS or localhost. Locks serialize writes across tabs. If another tab changes the save, this tab stops saving to protect the newer data. Tabs left open on an older version stop the same way, so keep the storage key when the save format changes.
 
 The original scoreboard becomes **My group**. Group saves use a separate key so older tabs cannot overwrite them. The original save stays intact. Duplicate group names in older saves get numbered without changing scores or history.
 
@@ -72,4 +72,4 @@ To check the live card preview at phone sizes, run the app locally and then `pnp
 
 ## License and credits
 
-The code and the topic deck are under the [MIT License](LICENSE). Icons are drawn in the app and sounds are synthesized with Web Audio. Built with Next.js and React, set in Archivo Black and Space Mono.
+The code and the topic deck are under the [MIT License](LICENSE). The 28 individual topics are by [avitaldrel](https://github.com/avitaldrel). Icons are drawn in the app and sounds are synthesized with Web Audio. Built with Next.js and React, set in Archivo Black and Space Mono.

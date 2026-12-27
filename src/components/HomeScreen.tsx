@@ -34,7 +34,7 @@ export default function HomeScreen({
 						type="button"
 						className="btn btn--primary btn--xl"
 						onClick={() => {
-							unlockAudio(state);
+							unlockAudio(state.soundPreset);
 							dispatch({ type: "play", mode: "timer" });
 						}}
 					>
@@ -52,7 +52,7 @@ export default function HomeScreen({
 					</button>
 				</div>
 
-				<section className="panel play-options" aria-label="Sound settings">
+				<section className="panel play-options" aria-label="Sounds">
 					<label>
 						<span>Sounds</span>
 						<select
@@ -62,11 +62,8 @@ export default function HomeScreen({
 							<option value="classic">Classic</option>
 							<option value="game-show">Game Show</option>
 							<option value="quiet">Quiet</option>
+							<option value="off">Off</option>
 						</select>
-					</label>
-					<label className="play-options__mute">
-						<input type="checkbox" checked={state.muted} onChange={() => dispatch({ type: "toggleMute" })} />
-						<span>Mute sounds</span>
 					</label>
 				</section>
 

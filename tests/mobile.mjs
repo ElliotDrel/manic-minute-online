@@ -74,10 +74,10 @@ try {
 	const legacy = { order: cards.map((_, i) => i), pos: cards.indexOf(topicCard), players: [], seenRules: true };
 	await call("Page.navigate", { url });
 	await until(
-		() => evaluate("!!document.querySelector('main.home') && !!localStorage.getItem('manic-minute:v3')"),
+		() => evaluate("!!document.querySelector('main.home') && !!localStorage.getItem('manic-minute:v2')"),
 		"home loaded",
 	);
-	const seed = `localStorage.removeItem('manic-minute:v3'); localStorage.setItem('manic-minute:v2', ${JSON.stringify(JSON.stringify(legacy))});`;
+	const seed = `localStorage.removeItem('manic-minute:v2'); localStorage.setItem('manic-minute:v1', ${JSON.stringify(JSON.stringify(legacy))});`;
 	await call("Emulation.setTouchEmulationEnabled", { enabled: true });
 	for (const [width, height, side] of [
 		[390, 844, 0],
@@ -87,7 +87,7 @@ try {
 		await evaluate(seed);
 		await call("Page.reload");
 		await until(
-			() => evaluate("!!document.querySelector('main.home') && !!localStorage.getItem('manic-minute:v3')"),
+			() => evaluate("!!document.querySelector('main.home') && !!localStorage.getItem('manic-minute:v2')"),
 			"home hydrated",
 		);
 		await tap(".home .btn--primary");
@@ -141,15 +141,43 @@ try {
 		})()`);
 		assert.ok(pausedSeconds < before, "paused after the clock actually advanced");
 		await delay(650);
-		await tap(side === 0 ? ".paused__actions .btn--primary" : ".paused__actions .btn--secondary");
+		await tap(".paused__actions .btn--primary");
 		await until(
 			() => evaluate("document.querySelector('.timer')?.dataset.status === 'running'"),
-			"challenge decision resumes timer",
+			"Resume restarts the timer",
 		);
 		const resumed = await time();
-		assert.ok(resumed <= pausedSeconds && resumed >= pausedSeconds - 1, "challenge resumes at the paused time");
+		assert.ok(resumed <= pausedSeconds && resumed >= pausedSeconds - 1, "the round resumes at the paused time");
 		console.log(`PASS at ${width}x${height}: both topics visible, countdown runs, bell pauses the round`);
 	}
+
+	// On a very short screen the full card scrolls: dragging it must not ring the bell, but a tap must.
+	await call("Emulation.setDeviceMetricsOverride", { width: 390, height: 440, mobile: true, deviceScaleFactor: 1 });
+	await tap(".timer__topic");
+	const box = await until(
+		() =>
+			evaluate(`(() => {
+			const el = document.querySelector('.timer__preview');
+			if (!el || el.scrollHeight <= el.clientHeight) return null;
+			const { x, y, width, height } = el.getBoundingClientRect();
+			return { x: x + width / 2, y: y + height - 12 };
+		})()`),
+		"full card scrolls on a short screen",
+	);
+	await call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [box] });
+	for (let moved = 7; moved <= 84; moved += 7) {
+		await call("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box.x, y: box.y - moved }] });
+	}
+	await call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+	await until(() => evaluate("document.querySelector('.timer__preview')?.scrollTop > 0"), "drag scrolls the card");
+	assert.equal(
+		await evaluate("document.querySelector('.timer').dataset.status"),
+		"running",
+		"drag keeps the round going",
+	);
+	await tap(".timer__preview");
+	await until(() => evaluate("document.querySelector('.timer')?.dataset.status === 'paused'"), "tap rings the bell");
+	console.log("PASS at 390x440: dragging the full card scrolls it, tapping it rings the bell");
 } finally {
 	socket?.close();
 	chrome.kill();

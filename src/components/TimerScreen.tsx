@@ -18,7 +18,7 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 	const [bellRang, setBellRang] = useState(false);
 	const [cardOpen, setCardOpen] = useState(false);
 	const previewId = useId();
-	const { muted, soundPreset } = state;
+	const { soundPreset } = state;
 	useEffect(() => {
 		if (!cardOpen) return;
 		const onKey = (e: KeyboardEvent) => {
@@ -34,11 +34,11 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 	const finishTimer = useRef(0);
 
 	const onDone = useCallback(() => {
-		playCue({ muted, soundPreset }, "finish");
+		playCue(soundPreset, "finish");
 		vibrate([300, 100, 300]);
 		// Let the buzzer land before switching screens.
 		finishTimer.current = window.setTimeout(() => dispatch({ type: "finish" }), 900);
-	}, [dispatch, muted, soundPreset]);
+	}, [dispatch, soundPreset]);
 	useEffect(() => () => window.clearTimeout(finishTimer.current), []);
 
 	const { status, remaining, pause, resume } = useCountdown(DURATION, onDone);
@@ -63,22 +63,22 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 	useEffect(() => {
 		if (status !== "running" || seconds === lastTick.current) return;
 		lastTick.current = seconds;
-		if (seconds <= 5 && seconds > 0) playCue({ muted, soundPreset }, seconds <= 3 ? "urgent-tick" : "tick");
-	}, [seconds, status, muted, soundPreset]);
+		if (seconds <= 5 && seconds > 0) playCue(soundPreset, seconds <= 3 ? "urgent-tick" : "tick");
+	}, [seconds, status, soundPreset]);
 
 	const ring = () => {
 		if (!ringGuard.ready() || !pause()) return;
 		actionGuard.arm();
 		setBellRang(true);
 		setCardOpen(false);
-		unlockAudio(state);
-		playCue(state, "bell");
+		unlockAudio(soundPreset);
+		playCue(soundPreset, "bell");
 		vibrate(120);
 	};
 
 	const guarded = (fn: () => void) => () => {
 		if (!actionGuard.ready()) return;
-		unlockAudio(state);
+		unlockAudio(soundPreset);
 		fn();
 	};
 
@@ -95,7 +95,7 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 			// pointerdown rings instantly; the click that follows is a real user gesture, which
 			// iOS needs before it lets audio start or recover.
 			onPointerDown={ring}
-			onClick={() => unlockAudio(state)}
+			onClick={() => unlockAudio(soundPreset)}
 		>
 			{notice}
 			<button
@@ -135,24 +135,8 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 						</p>
 					)}
 					<div className="stack paused__actions">
-						{bellRang && (
-							<button
-								type="button"
-								className="btn btn--primary"
-								onClick={guarded(() => {
-									playCue(state, "steal");
-									resume();
-								})}
-							>
-								Steal the turn
-							</button>
-						)}
-						<button
-							type="button"
-							className={`btn ${bellRang ? "btn--secondary" : "btn--primary btn--xl"}`}
-							onClick={guarded(resume)}
-						>
-							<Icon name="play" /> {bellRang ? "Keep speaker" : "Resume"}
+						<button type="button" className="btn btn--primary btn--xl" onClick={guarded(resume)}>
+							<Icon name="play" /> Resume
 						</button>
 						<button type="button" className="btn btn--ghost" onClick={guarded(() => dispatch({ type: "skip" }))}>
 							Skip this card
@@ -183,7 +167,16 @@ export default function TimerScreen({ state, card, dispatch, notice }: Props) {
 			)}
 
 			{cardOpen && (
-				<section id={previewId} className="timer__preview" aria-label="Full card">
+				<section
+					id={previewId}
+					className="timer__preview"
+					aria-label="Full card"
+					// When the card has to scroll, wait for a real tap so dragging it doesn't ring the bell.
+					onPointerDown={(e) => {
+						if (e.currentTarget.scrollHeight > e.currentTarget.clientHeight) e.stopPropagation();
+					}}
+					onClick={ring}
+				>
 					<TopicCard card={card} pick={state.pick} full />
 				</section>
 			)}

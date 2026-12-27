@@ -2,17 +2,16 @@
 let ctx: AudioContext | null = null;
 
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
-const SOUND_PRESETS = ["classic", "game-show", "quiet"] as const;
+const SOUND_PRESETS = ["classic", "game-show", "quiet", "off"] as const;
 export type SoundPreset = (typeof SOUND_PRESETS)[number];
-export type SoundSettings = { soundPreset: SoundPreset; muted: boolean };
 
 export function isSoundPreset(value: unknown): value is SoundPreset {
 	return SOUND_PRESETS.some((preset) => preset === value);
 }
 
 /** Call from a tap so browsers can start or revive audio after a call or app switch. */
-export function unlockAudio({ muted }: SoundSettings) {
-	if (muted || typeof window === "undefined" || typeof AudioContext === "undefined") return;
+export function unlockAudio(preset: SoundPreset) {
+	if (preset === "off" || typeof window === "undefined" || typeof AudioContext === "undefined") return;
 	try {
 		// Ambient audio respects the iPhone ring/silent switch. Older Safari uses its default.
 		const nav = navigator as AudioSessionNavigator;
@@ -38,15 +37,14 @@ function tone(freq: number, at: number, length: number, peak: number, type: Osci
 	osc.stop(at + length + 0.05);
 }
 
-type Cue = "start" | "bell" | "steal" | "tick" | "urgent-tick" | "finish";
+type Cue = "start" | "bell" | "tick" | "urgent-tick" | "finish";
 
-export function playCue({ soundPreset, muted }: SoundSettings, cue: Cue) {
-	if (muted || !ctx || ctx.state === "closed") return;
+export function playCue(preset: SoundPreset, cue: Cue) {
+	if (preset === "off" || !ctx || ctx.state === "closed") return;
 	const t = ctx.currentTime;
-	const quiet = soundPreset === "quiet";
-	const show = soundPreset === "game-show";
-	if (quiet) {
-		const freq = { start: 660, bell: 880, steal: 1100, tick: 400, "urgent-tick": 500, finish: 330 }[cue];
+	const show = preset === "game-show";
+	if (preset === "quiet") {
+		const freq = { start: 660, bell: 880, tick: 400, "urgent-tick": 500, finish: 330 }[cue];
 		tone(freq, t, cue === "finish" ? 0.35 : 0.12, 0.045);
 		return;
 	}
@@ -54,11 +52,6 @@ export function playCue({ soundPreset, muted }: SoundSettings, cue: Cue) {
 		case "start":
 			tone(523, t, 0.16, 0.095, "triangle");
 			tone(show ? 1047 : 784, t + 0.13, 0.24, 0.12, "triangle");
-			break;
-		case "steal":
-			tone(show ? 988 : 659, t, 0.14, 0.12, "triangle");
-			tone(show ? 1319 : 523, t + 0.12, 0.22, 0.14, "triangle");
-			if (show) tone(1568, t + 0.24, 0.3, 0.16, "triangle");
 			break;
 		case "bell": {
 			// The original front-desk bell, with a brighter strike in Game Show.

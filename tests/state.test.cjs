@@ -80,7 +80,7 @@ test("migrates the legacy scoreboard to a separate key and round-trips new recor
 		stored = { key, data: JSON.parse(text) };
 	};
 	assert.equal(await save(state), "saved");
-	assert.equal(stored.key, "manic-minute:v3");
+	assert.equal(stored.key, "manic-minute:v2");
 	assert.equal(localStorage.getItem("manic-minute:v1"), legacyText);
 	assert.deepEqual(hydrate(stored.data).groups, state.groups);
 });
@@ -381,7 +381,7 @@ test("v2 numeric saves and v1 backup copies preserve the same current Classic ca
 	assert.deepEqual(copy.players, group.players);
 });
 
-test("malformed newer saves fall back to a usable older scoreboard without altering it", async () => {
+test("a malformed group save falls back to the original scoreboard without altering it", async () => {
 	for (const badV2 of ["{", "{}", '{"groups":[{}]}']) {
 		const legacyText = JSON.stringify(legacy);
 		const storage = new Map([
@@ -397,7 +397,6 @@ test("malformed newer saves fall back to a usable older scoreboard without alter
 		assert.deepEqual(currentCard(state), cards[legacy.pos].topics);
 		assert.equal(await save(state), "saved");
 		assert.equal(storage.get("manic-minute:v1"), legacyText);
-		assert.equal(storage.get("manic-minute:v2"), badV2);
 		assert.deepEqual(reducer(initialState, { type: "hydrate" }).groups, state.groups);
 	}
 });
@@ -505,13 +504,38 @@ test("a mixed card keeps the same topics when reloading and importing a backup",
 	assert.equal(copy.pos, deck.pos);
 });
 
-test("sound settings persist locally; invalid settings recover to Classic and unmuted", async () => {
-	const initial = hydrate({ soundPreset: "bogus", muted: "yes" });
+test("sound settings persist locally; invalid settings recover to Classic", async () => {
+	const initial = hydrate({ soundPreset: "bogus" });
 	assert.equal(initial.soundPreset, "classic");
-	assert.equal(initial.muted, false);
-	const state = reducer(reducer(initial, { type: "setSoundPreset", preset: "game-show" }), { type: "toggleMute" });
-	assert.equal(await save(state), "saved");
-	const restored = reducer(initialState, { type: "hydrate" });
-	assert.equal(restored.soundPreset, "game-show");
-	assert.equal(restored.muted, true);
+	for (const preset of ["game-show", "off"]) {
+		assert.equal(await save(reducer(initial, { type: "setSoundPreset", preset })), "saved");
+		assert.equal(reducer(initialState, { type: "hydrate" }).soundPreset, preset);
+	}
+});
+
+test("a tab still open on the older save format conflicts instead of losing later edits", async () => {
+	const group = { id: "old", name: "Friends", players: legacy.players, games: [], order, pos: 7 };
+	hydrate({ groups: [group], activeGroupId: "old", seenRules: true });
+	const oldTab = loadState();
+	const oldState = oldTab.reducer(oldTab.initialState, { type: "hydrate" });
+	const upgraded = reducer(initialState, { type: "hydrate" });
+	assert.equal(await save(upgraded), "saved");
+	assert.equal(await oldTab.save(oldTab.reducer(oldState, { type: "adjust", id: "a", delta: 1 })), "conflict");
+	assert.deepEqual(reducer(initialState, { type: "hydrate" }).groups, upgraded.groups);
+});
+
+test("damaged local entries keep the valid players, games and card position", () => {
+	const good = Array.from({ length: 12 }, (_, i) => ({ id: String(i), name: `P${i}`, score: i }));
+	const players = [null, { id: "bad", name: "Bad", score: -1 }, good[0], ...good];
+	const game = { id: "game", finishedAt: "2026-12-06T12:00:00Z", players: legacy.players };
+	const group = { id: "g", name: "Friends", players, games: [game, {}, game], order, pos: 7 };
+	const original = activeGroup(hydrate({ ...legacy, players }, "manic-minute:v1"));
+	const current = activeGroup(hydrate({ groups: [group], seenRules: true }));
+	for (const restored of [original, current]) {
+		assert.deepEqual(restored.players, good.slice(0, 10));
+		assert.equal(restored.pos, 7);
+	}
+	assert.deepEqual(current.games, [game]);
+	const backup = JSON.stringify({ format: "manic-minute-backup", version: 1, groups: [group] });
+	assert.throws(() => importBackup(backup));
 });

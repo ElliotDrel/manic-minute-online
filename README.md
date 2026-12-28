@@ -7,8 +7,9 @@ Play it at [manic-minute.elliotdrel.com](https://manic-minute.elliotdrel.com).
 ## Modes
 
 - How to play walks new players through the rules step by step. It opens the first time someone taps Play and can be reopened from the home screen or the `?` button during a game.
-- Play with a timer: the speaker taps a topic, then Start. The timer fills the screen, and a tap on the timer rings the bell and pauses it. Resume continues from the time left. Tap the topic at the top to see the whole card.
+- Play with a timer: the speaker taps a topic, then Start. The timer fills the screen, and a tap on the timer rings the bell and pauses it. Resume continues from the time left. Tap the topic at the top to see the whole card without hiding the timer or bell.
 - Just the cards deals cards without a timer, for groups using their own timer and bell.
+- Pick a sound preset, or turn sounds off, from the home screen. In iPhone browsers that support it, the app asks to play sounds even when the silent switch is on. This isn't guaranteed.
 - The scoreboard is optional. After each minute, tap whoever was talking at the buzzer to give them a point.
 
 ## Groups and game history
@@ -17,7 +18,7 @@ Play it at [manic-minute.elliotdrel.com](https://manic-minute.elliotdrel.com).
 
 Open **Groups & scores** to choose a group. Under **Manage groups**, you can create or rename a group, or delete one if you have more than one. Back up any history you want to keep before deleting a group.
 
-Each group keeps its players, scores and place in the deck. Switching groups during a round takes you home when you tap **Done**.
+Each group keeps its players, scores and place in the deck. When you create a group or cycle through its deck, the last 20 distinct cards seen in this browser go to the back of the new shuffle where possible. New two-topic cards also favor topics you have not seen recently. Switching groups during a round takes you home when you tap **Done**.
 
 ### Scoring
 
@@ -43,13 +44,21 @@ pnpm check      # ESLint, Biome, knip, typecheck and build (CI runs this)
 
 ## Edit the cards
 
-Cards are in [`src/data/cards.json`](src/data/cards.json), one card per line with two topics, for example `["Hot tubs", "Mondays"],`. Keep topics short enough to read at a glance. Commit and redeploy to update the live site. Changing the number of cards reshuffles saved decks. Editing topics in place preserves deck order and progress.
+Original pairs are in [`src/data/cards.json`](src/data/cards.json) as an `id` and two `topics`. Individual topics in [`src/data/mixed-topics.json`](src/data/mixed-topics.json) have an `id` and a `topic`. The 28 individual topics make 14 cards with fresh pairings each shuffle, mixed in with the original 135 pairs. Reloading keeps your current pair and deck position. On upgrade, the new pairs are mixed in behind your current card without reordering your original cards. Keep IDs permanent and topics short. Add individual topics two at a time so each topic gets played in every shuffle.
 
 ## Local storage
 
 Automatic saves require available browser storage and Web Locks. Use HTTPS or localhost. Locks serialize writes across tabs. If another tab changes the save, this tab stops saving to protect the newer data.
 
-The original scoreboard becomes **My group**. Group saves use a separate key so older tabs cannot overwrite them. The original save stays intact. Duplicate group names in older saves get numbered without changing scores or history.
+The original scoreboard becomes **My group**. Group saves use a separate key so older tabs cannot overwrite them. The original save stays intact.
+
+Groups, scores and history are in `manic-minute:v2`, in the format the first release uses. A cached copy of that release can open and change them without losing scores or your place in the deck. Mixed cards, recent cards and the sound setting are in `manic-minute:extras`. On load the two are matched up, and the deck follows wherever the older version left off. Don't change the `v2` format or its card numbers.
+
+When a save changes both keys, `manic-minute:pending` briefly holds the previous extras and a fingerprint of the new `v2` text. If the save is interrupted, the new extras count only if `v2` matches that fingerprint. Otherwise the app goes back to the previous extras. If both keys were written but the cleanup was interrupted, and an older version then edits the game before this one reopens, the latest sound setting, recent cards or mixed card order may go back to the save before.
+
+If `v2` or `extras` is damaged, the app recovers what it can. A group needs a readable ID and name. Within it, valid players and games are kept, and so is the card order if it is intact. Valid recent cards and the sound setting are kept too. Anything else may remain only in the raw copy. The original text is first copied to a key starting with `manic-minute:damaged:`. If that copy can't be made, nothing is overwritten and the app says it can't save. These copies can't be restored from inside the app.
+
+Duplicate group names in older saves get numbered without changing scores or history.
 
 ## Change the look
 
@@ -65,8 +74,10 @@ Groups, player names, scores, dated final results and deck progress are stored i
 
 ## Contributing
 
-Keep the game phone-first. Card changes go in `src/data/cards.json`, with original topics and two topics per card. Run `pnpm format` and `pnpm check` before opening a pull request.
+Keep the game phone-first. Keep original pairs and individual shuffle topics in their respective JSON files. Run `pnpm format` and `pnpm check` before opening a pull request.
+
+To check the live card preview at phone sizes, run the app locally and then `pnpm test:mobile` (Chrome required; set `CHROME` if its executable has a different name).
 
 ## License and credits
 
-The code and the topic deck are under the [MIT License](LICENSE). Icons are drawn in the app and sounds are synthesized with Web Audio. Built with Next.js and React, set in Archivo Black and Space Mono.
+The code and the topic deck are under the [MIT License](LICENSE). The 28 individual topics are by [avitaldrel](https://github.com/avitaldrel). Icons are drawn in the app and sounds are synthesized with Web Audio. Built with Next.js and React, set in Archivo Black and Space Mono.

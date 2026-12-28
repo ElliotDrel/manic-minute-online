@@ -1,4 +1,4 @@
-import cards from "@/data/cards.json";
+import { DECK_SIZE } from "@/game/decks";
 
 /** What the game is, under the home screen. Server-rendered so search engines can read it. */
 export default function About() {
@@ -28,8 +28,8 @@ export default function About() {
 			</p>
 			<h2>What you need</h2>
 			<p>
-				A few friends and one phone. The game comes with {cards.length} cards, a timer, a bell and an optional
-				scoreboard. It&apos;s free to play in your browser.
+				A few friends and one phone. The game comes with {DECK_SIZE} cards, a timer, a bell and an optional scoreboard.
+				It&apos;s free to play in your browser.
 			</p>
 			<p className="about__credit">
 				Based on the{" "}

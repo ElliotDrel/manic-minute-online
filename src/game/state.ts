@@ -1,7 +1,17 @@
-import cards from "@/data/cards.json";
+import {
+	type Card,
+	cardAt,
+	freshDeck,
+	isIntactDeck,
+	readDeck,
+	readRecent,
+	rememberCard,
+	restoreDeck,
+	toLegacyDeck,
+} from "@/game/decks";
+import { isSoundPreset, type SoundPreset } from "@/game/sound";
 
-export type Card = readonly [string, string];
-const CARDS: readonly Card[] = cards as unknown as Card[];
+export type { Card } from "@/game/decks";
 
 type Mode = "timer" | "cards";
 type Screen = "home" | "rules" | "players" | "card" | "timer" | "award";
@@ -13,7 +23,7 @@ export type Group = {
 	id: string;
 	name: string;
 	players: Player[];
-	order: number[];
+	order: string[];
 	pos: number;
 	games: FinishedGame[];
 };
@@ -29,9 +39,12 @@ export type State = {
 	activeGroupId: string;
 	/** First-timers get the How to play walkthrough once, on their first Play. */
 	seenRules: boolean;
+	recentCards: string[];
+	soundPreset: SoundPreset;
 };
 
-type Saved = Pick<State, "groups" | "activeGroupId" | "seenRules">;
+type Saved = Pick<State, "groups" | "activeGroupId" | "seenRules" | "recentCards" | "soundPreset">;
+type Snapshot = { raw: Record<string, unknown>; groups: Group[]; intact: boolean };
 
 export type Action =
 	| { type: "hydrate" }
@@ -42,6 +55,7 @@ export type Action =
 	| { type: "rules" }
 	| { type: "closeRules" }
 	| { type: "pick"; topic: 0 | 1 }
+	| { type: "setSoundPreset"; preset: SoundPreset }
 	| { type: "start" }
 	| { type: "finish" }
 	| { type: "skip" }
@@ -56,12 +70,24 @@ export type Action =
 	| { type: "deleteGroup" }
 	| { type: "importGroups"; groups: Group[] };
 
+// Groups, scores and history, in exactly the format the first release reads and writes. A cached copy
+// of that release can open and change this save, so never put anything here that it would discard.
 export const STORAGE_KEY = "manic-minute:v2";
+// What the first release doesn't know about: full decks with mixed cards, recent cards and sounds.
+export const EXTRAS_KEY = "manic-minute:extras";
+// Exists only while both keys above are being replaced. See readExtras.
+const PENDING_KEY = "manic-minute:pending";
 const LEGACY_STORAGE_KEY = "manic-minute:v1";
+const DAMAGED_KEY = "manic-minute:damaged";
 
-// The last value this tab read or wrote. Refuse to overwrite changes made by another tab.
+// The last values this tab read or wrote. Refuse to overwrite changes made by another tab.
 let lastSnapshot: string | null = null;
-let legacySnapshot: string | null = null;
+let lastExtras: string | null = null;
+// These could not be read in full, so keep the originals before replacing them.
+let damagedSnapshot = false;
+let damagedExtras = false;
+// Set only while the legacy save is in use, so a late write by an old tab is caught before the first save.
+let legacySnapshot: string | null | undefined;
 export type SaveStatus = "saved" | "unavailable" | "conflict";
 
 export function newId(): string {
@@ -74,19 +100,21 @@ export const initialState: State = {
 	back: "home",
 	mode: "timer",
 	pick: null,
-	groups: [{ id: "default", name: "My group", players: [], order: [], pos: 0, games: [] }],
+	groups: [
+		{
+			id: "default",
+			name: "My group",
+			players: [],
+			order: [],
+			pos: 0,
+			games: [],
+		},
+	],
 	activeGroupId: "default",
 	seenRules: false,
+	recentCards: [],
+	soundPreset: "classic",
 };
-
-function shuffle(n: number): number[] {
-	const a = Array.from({ length: n }, (_, i) => i);
-	for (let i = n - 1; i > 0; i--) {
-		const j = Math.floor(Math.random() * (i + 1));
-		[a[i], a[j]] = [a[j], a[i]];
-	}
-	return a;
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -114,12 +142,6 @@ function isPlayers(value: unknown): value is Player[] {
 	);
 }
 
-/** A valid deck is a permutation of every card index. */
-function isDeck(order: unknown): order is number[] {
-	if (!Array.isArray(order) || order.length !== CARDS.length) return false;
-	return new Set(order).size === CARDS.length && order.every((i) => Number.isInteger(i) && i >= 0 && i < CARDS.length);
-}
-
 function isGame(value: unknown): value is FinishedGame {
 	return (
 		isRecord(value) &&
@@ -131,8 +153,7 @@ function isGame(value: unknown): value is FinishedGame {
 	);
 }
 
-/** Card-count changes reset only the deck, keeping players and results. */
-function readGroup(value: unknown): Group | null {
+function readGroup(value: unknown, fullDeck?: unknown): Group | null {
 	if (
 		!isRecord(value) ||
 		typeof value.id !== "string" ||
@@ -146,13 +167,13 @@ function readGroup(value: unknown): Group | null {
 		new Set(value.games.map((game) => game.id)).size !== value.games.length
 	)
 		return null;
-	const validDeck = isDeck(value.order);
-	const order = validDeck ? (value.order as number[]) : shuffle(CARDS.length);
-	const pos =
-		validDeck && Number.isInteger(value.pos) && (value.pos as number) >= 0 && (value.pos as number) < CARDS.length
-			? (value.pos as number)
-			: 0;
-	return { id: value.id, name: value.name.trim(), players: value.players, games: value.games, order, pos };
+	return {
+		id: value.id,
+		name: value.name.trim(),
+		players: value.players,
+		games: value.games,
+		...(restoreDeck(value, fullDeck) ?? freshDeck()),
+	};
 }
 
 export function activeGroup(state: State): Group {
@@ -166,18 +187,134 @@ function updateGroup(state: State, change: Partial<Group>): State {
 	};
 }
 
-/** Read legacy data only until this version has its own save; older tabs cannot overwrite it. */
+function uniqueById<T extends { id: string }>(items: T[]): T[] {
+	const seen = new Set<string>();
+	return items.filter(({ id }) => !seen.has(id) && seen.add(id));
+}
+
+function recoverPlayers(value: unknown): Player[] {
+	return Array.isArray(value) ? uniqueById(value.filter(isPlayer)).slice(0, 10) : [];
+}
+
+/** Local saves keep every valid player and game when an entry is damaged. Backups stay all-or-nothing. */
+function recoverGroup(value: unknown, fullDeck?: unknown): Group | null {
+	if (!isRecord(value)) return null;
+	const games = (Array.isArray(value.games) ? value.games : [])
+		.map((game) => (isRecord(game) ? { ...game, players: recoverPlayers(game.players) } : game))
+		.filter(isGame);
+	return readGroup({ ...value, players: recoverPlayers(value.players), games: uniqueById(games) }, fullDeck);
+}
+
+function parseRecord(text: string | null): Record<string, unknown> {
+	try {
+		const raw: unknown = JSON.parse(text ?? "{}");
+		return isRecord(raw) ? raw : {};
+	} catch {
+		return {};
+	}
+}
+
+function readSnapshot(text: string | null, extras: Record<string, unknown> = {}): Snapshot | null {
+	const raw = parseRecord(text);
+	const saved: unknown[] = Array.isArray(raw.groups) ? raw.groups : [];
+	const decks = (Array.isArray(extras.decks) ? extras.decks : []).filter(isRecord);
+	const groups = saved
+		.map((group) => recoverGroup(group, isRecord(group) ? decks.find(({ id }) => id === group.id) : undefined))
+		.filter((group) => group !== null);
+	if (groups.length) {
+		const intact =
+			saved.every((group) => readGroup(group) && readDeck(group)) &&
+			new Set(groups.map(({ id }) => id)).size === saved.length;
+		return { raw, groups, intact };
+	}
+	if (!Array.isArray(raw.players)) return null;
+	const group = recoverGroup({ ...initialState.groups[0], players: raw.players, order: raw.order, pos: raw.pos });
+	return group && { raw, groups: [group], intact: false };
+}
+
+function isIntactExtras(text: string | null): boolean {
+	if (text === null) return true;
+	const { decks, recentCards, soundPreset } = parseRecord(text);
+	return (
+		Array.isArray(decks) &&
+		decks.every((deck) => isRecord(deck) && typeof deck.id === "string" && isIntactDeck(deck)) &&
+		new Set(decks.map(({ id }) => id)).size === decks.length &&
+		Array.isArray(recentCards) &&
+		readRecent(recentCards).length === recentCards.length &&
+		isSoundPreset(soundPreset)
+	);
+}
+
+/** A short fingerprint, so a large history is not stored twice just to recognize it. */
+function digest(text: string): string {
+	let a = 0xdeadbeef;
+	let b = 0x41c6ce57;
+	for (let i = 0; i < text.length; i++) {
+		a = Math.imul(a ^ text.charCodeAt(i), 2654435761);
+		b = Math.imul(b ^ text.charCodeAt(i), 1597334677);
+	}
+	return `${text.length}-${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
+}
+
+function readPending(text: string | null): { snapshot: string; extras: string | null } | null {
+	const { snapshot, extras } = parseRecord(text);
+	return typeof snapshot === "string" && (typeof extras === "string" || extras === null) ? { snapshot, extras } : null;
+}
+
+/**
+ * The extras that belong with this groups save. Replacing both keys first records the old extras and a
+ * fingerprint of the new groups save. If that save never arrived, the new extras don't count.
+ */
+function readExtras(snapshot: string | null): string | null {
+	const extras = localStorage.getItem(EXTRAS_KEY);
+	const pending = readPending(localStorage.getItem(PENDING_KEY));
+	return !pending || (snapshot !== null && digest(snapshot) === pending.snapshot) ? extras : pending.extras;
+}
+
+/** Copy damaged text aside once. The same text always gets the same key, so retries add no copies. */
+function keepDamaged(name: string, text: string | null) {
+	if (text === null) return;
+	const key = `${DAMAGED_KEY}:${name}:${digest(text)}`;
+	const existing = localStorage.getItem(key);
+	if (existing !== text) localStorage.setItem(existing === null ? key : `${key}:${newId()}`, text);
+}
+
+/** Finish cleaning up after an interrupted save. Runs under the save lock. */
+function settlePending() {
+	const text = localStorage.getItem(PENDING_KEY);
+	if (text === null) return;
+	if (!readPending(text)) keepDamaged("pending", text);
+	if (lastExtras === null) localStorage.removeItem(EXTRAS_KEY);
+	else if (localStorage.getItem(EXTRAS_KEY) !== lastExtras) localStorage.setItem(EXTRAS_KEY, lastExtras);
+	localStorage.removeItem(PENDING_KEY);
+}
+
+/** Read the original scoreboard only when there is no usable current save. */
 function load(): Saved {
-	let raw: Record<string, unknown> = {};
+	let snapshot: Snapshot | null = null;
+	let extras: Record<string, unknown> = {};
+	lastSnapshot = null;
+	lastExtras = null;
+	damagedSnapshot = false;
+	damagedExtras = false;
+	legacySnapshot = undefined;
 	try {
 		lastSnapshot = localStorage.getItem(STORAGE_KEY);
-		legacySnapshot = lastSnapshot === null ? localStorage.getItem(LEGACY_STORAGE_KEY) : null;
-		const parsed: unknown = JSON.parse(lastSnapshot ?? legacySnapshot ?? "{}");
-		if (isRecord(parsed)) raw = parsed;
+		lastExtras = readExtras(lastSnapshot);
+		extras = parseRecord(lastExtras);
+		snapshot = readSnapshot(lastSnapshot, extras);
+		damagedSnapshot = lastSnapshot !== null && !snapshot?.intact;
+		// Extras only make sense with their groups, so keep both when the groups are damaged.
+		damagedExtras = damagedSnapshot || !isIntactExtras(lastExtras);
+		if (!snapshot) {
+			legacySnapshot = localStorage.getItem(LEGACY_STORAGE_KEY);
+			snapshot = readSnapshot(legacySnapshot);
+		}
 	} catch {
-		// Corrupt JSON or blocked storage: start fresh.
+		// Storage may be blocked; continue in memory.
 	}
-	let groups = Array.isArray(raw.groups) ? raw.groups.map(readGroup).filter((group) => group !== null) : [];
+	const raw = snapshot?.raw ?? {};
+	let groups = snapshot?.groups ?? [];
 	const normalized: Group[] = [];
 	for (const group of groups) {
 		if (!normalized.some((existing) => existing.id === group.id)) {
@@ -185,15 +322,17 @@ function load(): Saved {
 		}
 	}
 	groups = normalized;
-	if (!groups.length) {
-		const players = Array.isArray(raw.players) ? raw.players.filter(isPlayer).slice(0, 10) : [];
-		const legacy = readGroup({ ...initialState.groups[0], players, order: raw.order, pos: raw.pos });
-		groups = [legacy ?? { ...initialState.groups[0], order: shuffle(CARDS.length) }];
-	}
+	if (!groups.length) groups = [{ ...initialState.groups[0], ...freshDeck() }];
 	const activeGroupId = groups.some((group) => group.id === raw.activeGroupId)
 		? (raw.activeGroupId as string)
 		: groups[0].id;
-	return { groups, activeGroupId, seenRules: raw.seenRules === true };
+	return {
+		groups,
+		activeGroupId,
+		seenRules: raw.seenRules === true,
+		recentCards: readRecent(extras.recentCards),
+		soundPreset: isSoundPreset(extras.soundPreset) ? extras.soundPreset : "classic",
+	};
 }
 
 /** Lock the read/check/write together. Without locks, keep the game playable and offer a backup. */
@@ -210,14 +349,40 @@ export async function save(state: State): Promise<SaveStatus> {
 function saveSnapshot(state: State): SaveStatus {
 	if (!state.ready) return "saved";
 	try {
-		const saved: Saved = { groups: state.groups, activeGroupId: state.activeGroupId, seenRules: state.seenRules };
-		const text = JSON.stringify(saved);
+		const { groups, activeGroupId, seenRules, recentCards, soundPreset } = state;
+		const text = JSON.stringify({
+			groups: groups.map(({ id, name, players, games, ...deck }) => ({
+				id,
+				name,
+				players,
+				games,
+				...toLegacyDeck(deck),
+			})),
+			activeGroupId,
+			seenRules,
+		});
+		const decks = groups.map(({ id, order, pos }) => ({ id, order, pos }));
+		const extras = JSON.stringify({ decks, recentCards, soundPreset });
 		if (localStorage.getItem(STORAGE_KEY) !== lastSnapshot) return "conflict";
-		if (lastSnapshot === null && localStorage.getItem(LEGACY_STORAGE_KEY) !== legacySnapshot) return "conflict";
-		if (text !== lastSnapshot) {
-			localStorage.setItem(STORAGE_KEY, text);
-			lastSnapshot = text;
+		if (readExtras(lastSnapshot) !== lastExtras) return "conflict";
+		if (legacySnapshot !== undefined && localStorage.getItem(LEGACY_STORAGE_KEY) !== legacySnapshot) return "conflict";
+		if (damagedSnapshot) keepDamaged("v2", lastSnapshot);
+		if (damagedExtras) keepDamaged("extras", lastExtras);
+		settlePending();
+		const newSnapshot = text !== lastSnapshot;
+		const newExtras = extras !== lastExtras;
+		if (newSnapshot && newExtras) {
+			localStorage.setItem(PENDING_KEY, JSON.stringify({ snapshot: digest(text), extras: lastExtras }));
 		}
+		if (newExtras) localStorage.setItem(EXTRAS_KEY, extras);
+		if (newSnapshot) localStorage.setItem(STORAGE_KEY, text);
+		// Both are stored. Until here a failure leaves the last values alone, so a retry starts over.
+		lastSnapshot = text;
+		lastExtras = extras;
+		damagedSnapshot = false;
+		damagedExtras = false;
+		if (newSnapshot) legacySnapshot = undefined;
+		if (newSnapshot && newExtras) localStorage.removeItem(PENDING_KEY);
 		return "saved";
 	} catch {
 		return "unavailable";
@@ -225,7 +390,7 @@ function saveSnapshot(state: State): SaveStatus {
 }
 
 export function exportBackup(state: State): string {
-	return JSON.stringify({ format: "manic-minute-backup", version: 1, groups: state.groups });
+	return JSON.stringify({ format: "manic-minute-backup", version: 2, groups: state.groups });
 }
 
 /** Imports are copies: existing local groups are never overwritten. Reject malformed backups as a whole. */
@@ -234,7 +399,7 @@ export function importBackup(text: string): Group[] {
 	if (
 		!isRecord(raw) ||
 		raw.format !== "manic-minute-backup" ||
-		raw.version !== 1 ||
+		(raw.version !== 1 && raw.version !== 2) ||
 		!Array.isArray(raw.groups) ||
 		!raw.groups.length
 	)
@@ -247,21 +412,18 @@ export function importBackup(text: string): Group[] {
 }
 
 export function currentCard(state: State): Card {
-	const group = activeGroup(state);
-	return CARDS[group.order[group.pos] ?? 0];
+	return cardAt(activeGroup(state));
+}
+
+function showCard(state: State): State {
+	const { order, pos } = activeGroup(state);
+	return { ...state, screen: "card", recentCards: rememberCard(state.recentCards, order[pos]) };
 }
 
 function nextCard(state: State): State {
-	const group = activeGroup(state);
-	const pos = group.pos + 1;
-	if (pos < group.order.length) return { ...updateGroup(state, { pos }), pick: null };
-	// Deck finished: never deal the card that was just played first.
-	const order = shuffle(CARDS.length);
-	if (order.length > 1 && order[0] === group.order[group.pos]) {
-		const j = 1 + Math.floor(Math.random() * (order.length - 1));
-		[order[0], order[j]] = [order[j], order[0]];
-	}
-	return { ...updateGroup(state, { order, pos: 0 }), pick: null };
+	const { order, pos } = activeGroup(state);
+	const deck = pos + 1 < order.length ? { order, pos: pos + 1 } : freshDeck(state.recentCards, order[pos]);
+	return showCard({ ...updateGroup(state, deck), pick: null });
 }
 
 function uniqueGroupName(name: string, groups: Group[]): string {
@@ -284,15 +446,19 @@ export function reducer(state: State, action: Action): State {
 			return { ...state, screen: "home", pick: null };
 		case "play":
 			if (!state.seenRules) return { ...state, screen: "rules", back: "card", mode: action.mode, pick: null };
-			return { ...state, screen: "card", mode: action.mode, pick: null };
+			return showCard({ ...state, mode: action.mode, pick: null });
 		case "players":
 			return { ...state, screen: "players", back: state.screen === "players" ? "home" : state.screen };
 		case "closePlayers":
-			return { ...state, screen: state.back };
+			return state.back === "card" ? showCard(state) : { ...state, screen: state.back };
 		case "rules":
 			return { ...state, screen: "rules", back: state.screen === "rules" ? "home" : state.screen };
 		case "closeRules":
-			return { ...state, screen: state.back, seenRules: true };
+			return state.back === "card"
+				? showCard({ ...state, seenRules: true })
+				: { ...state, screen: state.back, seenRules: true };
+		case "setSoundPreset":
+			return { ...state, soundPreset: action.preset };
 		case "pick":
 			return { ...state, pick: action.topic };
 		case "start":
@@ -300,12 +466,12 @@ export function reducer(state: State, action: Action): State {
 		case "finish":
 			return { ...state, screen: "award" };
 		case "skip":
-			return { ...nextCard(state), screen: "card" };
+			return nextCard(state);
 		case "award": {
 			const players = group.players.map((p) =>
 				p.id === action.playerId ? { ...p, score: Math.min(Number.MAX_SAFE_INTEGER, p.score + 1) } : p,
 			);
-			return { ...nextCard(updateGroup(state, { players })), screen: "card" };
+			return nextCard(updateGroup(state, { players }));
 		}
 		case "addPlayer": {
 			const name = action.name.trim().slice(0, 20);
@@ -348,8 +514,7 @@ export function reducer(state: State, action: Action): State {
 						id: action.id,
 						name: uniqueGroupName(name, state.groups),
 						players: [],
-						order: shuffle(CARDS.length),
-						pos: 0,
+						...freshDeck(state.recentCards),
 						games: [],
 					},
 				],

@@ -2,7 +2,7 @@
 
 import type { Dispatch, ReactNode } from "react";
 import { APP_NAME, APP_TAGLINE } from "@/config";
-import { unlockAudio } from "@/game/sound";
+import { type SoundPreset, unlockAudio } from "@/game/sound";
 import { type Action, activeGroup, type State } from "@/game/state";
 import Icon from "./Icon";
 
@@ -34,7 +34,7 @@ export default function HomeScreen({
 						type="button"
 						className="btn btn--primary btn--xl"
 						onClick={() => {
-							unlockAudio();
+							unlockAudio(state.soundPreset);
 							dispatch({ type: "play", mode: "timer" });
 						}}
 					>
@@ -51,6 +51,21 @@ export default function HomeScreen({
 						<Icon name="help" /> How to play
 					</button>
 				</div>
+
+				<section className="panel play-options" aria-label="Sounds">
+					<label>
+						<span>Sounds</span>
+						<select
+							value={state.soundPreset}
+							onChange={(e) => dispatch({ type: "setSoundPreset", preset: e.target.value as SoundPreset })}
+						>
+							<option value="classic">Classic</option>
+							<option value="game-show">Game Show</option>
+							<option value="quiet">Quiet</option>
+							<option value="off">Off</option>
+						</select>
+					</label>
+				</section>
 
 				<section className="panel">
 					<div className="panel__head">

@@ -2,7 +2,7 @@
 
 import type { Dispatch } from "react";
 import { enterFullscreen } from "@/game/device";
-import { unlockAudio } from "@/game/sound";
+import { playCue } from "@/game/sound";
 import { type Action, activeGroup, type Card, type State } from "@/game/state";
 import Icon from "./Icon";
 import TopBar from "./TopBar";
@@ -36,7 +36,7 @@ export default function CardScreen({ state, card, dispatch }: Props) {
 						className="btn btn--primary btn--xl"
 						disabled={state.pick === null}
 						onClick={() => {
-							unlockAudio();
+							playCue(state.soundPreset, "start");
 							enterFullscreen();
 							dispatch({ type: "start" });
 						}}

@@ -1,8 +1,10 @@
 # Manic Minute
 
-I play [Manic Minute](https://www.amazon.com/SolidRoots-Manic-Minute-Game-Model/dp/B08XG8Q1L3) by Solid Roots with friends. I built this version so we could play anywhere without bringing the cards, sand timer and bell. Everything runs on one phone.
+> **[Play Manic Minute](https://games.elliotdrel.com/manic-minute)** · [Current source](https://github.com/ElliotDrel/Elliots-Games/tree/main/games/manic-minute) · [Contribute](https://github.com/ElliotDrel/Elliots-Games/blob/main/CONTRIBUTING.md) · [Report a problem](https://github.com/ElliotDrel/Elliots-Games/issues)
+>
+> Manic Minute has moved to [Elliot’s Games](https://github.com/ElliotDrel/Elliots-Games). This repository preserves the [last standalone version](https://github.com/ElliotDrel/manic-minute-online/tree/f640d112d4ad8f7dcf9aa035ce5caf0f55b8c64b). The notes below describe that archived version.
 
-Play it at [manic-minute.elliotdrel.com](https://manic-minute.elliotdrel.com).
+I play [Manic Minute](https://www.amazon.com/SolidRoots-Manic-Minute-Game-Model/dp/B08XG8Q1L3) by Solid Roots with friends. I built this version so we could play anywhere without bringing the cards, sand timer and bell. Everything runs on one phone.
 
 ## Modes
 
@@ -74,7 +76,7 @@ Groups, player names, scores, dated final results and deck progress are stored i
 
 ## Contributing
 
-Keep the game phone-first. Keep original pairs and individual shuffle topics in their respective JSON files. Run `pnpm format` and `pnpm check` before opening a pull request.
+For changes to the current game, follow the [contribution guide](https://github.com/ElliotDrel/Elliots-Games/blob/main/CONTRIBUTING.md). Keep original pairs and individual shuffle topics in their respective JSON files.
 
 To check the live card preview at phone sizes, run the app locally and then `pnpm test:mobile` (Chrome required; set `CHROME` if its executable has a different name).
 
